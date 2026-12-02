@@ -17,6 +17,9 @@
   --c-warn: 246 181 60;
   --c-success: 54 211 153;
   --c-active: 72 185 240;
+  /* Distinct surfaces: header matches canvas in dark; inputs match --c-line in dark */
+  --c-header: 5 8 15;
+  --c-input-border: 28 37 52;
 
   color-scheme: dark;
   --body-bg:
@@ -44,6 +47,8 @@
   --c-warn: 180 83 9;         /* #B45309 — 5.9:1 on white */
   --c-success: 4 120 87;      /* #047857 — 4.9:1 on white */
   --c-active: 3 105 161;      /* #0369A1 — 5.9:1 on white */
+  --c-header: 255 255 255;    /* pure white header */
+  --c-input-border: 203 213 225; /* #CBD5E1 input/control border */
 
   color-scheme: light;
   --body-bg:
@@ -92,7 +97,7 @@ body {
     @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-active;
   }
   .ctrl {
-    @apply rounded-lg border border-line bg-surface-2 px-3.5 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors focus:border-active;
+    @apply rounded-lg border border-input-border bg-surface-2 px-3.5 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors focus:border-active;
   }
 }
 

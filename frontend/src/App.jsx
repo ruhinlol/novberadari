@@ -137,7 +137,7 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       {/* ===== Command header (fixed) ===== */}
-      <header className="shrink-0 border-b border-line bg-bg/85 backdrop-blur-xl">
+      <header className="shrink-0 border-b border-line bg-header/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-active/30 bg-active/10 shadow-glow-active">
