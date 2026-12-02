@@ -1,0 +1,20 @@
+{
+  "presets": [
+    {
+      "id": "main_demo",
+      "label": "⚡ Əsas Demo Ssenarisi",
+      "description": "Ekstruder-02 təkrar vibrasiya (3-cü növbə → KRİTİK ESKALASİYA) + Kəsici Blok-01 qeyri-müəyyən müvəqqəti düzəliş (aydınlaşdırıcı sual tetiklənir).",
+      "operator_name": "Tural Hüseynov",
+      "shift_name": "Növbə #104",
+      "raw_note": "Ekstruder-02 yenə vibrasiya verdi və qızdı, növbə ərzində müvəqqəti yağladıq, hələ işləyir amma vəziyyət yaxşı deyil. Kəsici Blok-01-də də müvəqqəti düzəliş etdik, bir az problem vardı, hələlik işləyir. Kompressor-03 normaldır."
+    },
+    {
+      "id": "clean_shift",
+      "label": "✅ Normal Növbə",
+      "description": "Sakit növbə: 1 həll olunmuş problem + 1 kiçik sarı nəzarət elementi.",
+      "operator_name": "Elçin Məmmədov",
+      "shift_name": "Növbə #104",
+      "raw_note": "Növbə sakit keçdi. Kompressor-03 təzyiq problemini həll etdik, indi normaldır. Kəsici Blok-01 bıçağını yoxladıq, bir az kütləşmə var amma kəsik keyfiyyəti qaydasındadır, növbəti növbədə nəzarət edilsin. Ekstruder-02 problemsiz işlədi."
+    }
+  ]
+}

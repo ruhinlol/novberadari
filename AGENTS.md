@@ -1,7 +1,8 @@
 # Industry 4.0 Hackathon 2026 — Shared Agent Instructions
 
 ## 1. Project Overview
-- **Challenge:** [TODO: 01 Növbə təhvili / 05 KPI anomaliya]
+- **Product:** **NövbəRadarı** — shift-handover radar that stops information loss between shifts.
+- **Challenge:** **01 — Növbə dəyişəndə məlumatların itməsi** (information lost when shifts change).
 - **Goal:** Build a working 1-day MVP with a real AI agent workflow (not a generic chatbot).
 - **UI Language:** All user-facing UI labels, buttons, sample factory data, and agent outputs MUST be in **Azerbaijani**.
 
@@ -30,15 +31,21 @@
   - Update `Current Status` and add any new endpoint/schema under `API / Data Contracts` in 2-3 bullet points when applicable.
 
 ## 5. Tech Stack
-- **Backend:** [TODO: e.g., Python + FastAPI]
-- **Frontend:** [TODO: e.g., React + Vite + Tailwind]
-- **AI / Agent:** [TODO: e.g., OpenAI / Gemini API]
+- **Backend:** Python + FastAPI (CORS enabled, port 8000).
+- **Frontend:** React + Vite + Tailwind (port 5173), 100% Azerbaijani UI.
+- **Data / Memory:** Human-readable JSON + Markdown files in `data/` (`shifts_memory.json` + mirror `shifts_memory.md`).
+- **AI / Agent:** 2-agent pipeline (Təhvil Hazırlayıcı + Readonly Audit & Risk Radarı). Pluggable LLM via `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, with a deterministic **offline fallback** so the demo always works.
 
 ## 6. API / Data Contracts
-- *(Agents: list active endpoints, request/response shapes, and sample data filenames here)*
+- `GET /api/health` → `{ status, mode }` (mode = "Live LLM (...)" | "Offline Fallback").
+- `GET /api/presets` → `{ presets: [{ id, label, description, operator_name, shift_name, raw_note }] }`.
+- `GET /api/history` → `{ site, machines[], shifts[], metrics: { total_shifts, open_risks, recurring_alerts, recurring_detail } }`.
+- `POST /api/analyze` ← `{ raw_note, operator_name, shift_name, clarifications? }` → `{ mode, agent_trace[], needs_clarification, clarifying_questions[{machine,question,chips[]}], priority_cards[{severity,machine,title,detail,status,source_citations[]}], maintenance_tickets[{ticket_id,machine,title,priority,reason,source_citations[],recommended_action}], handover_document_md, audit_status }`.
+- `POST /api/confirm` ← `{ shift_name, operator_name, operator_out, priority_cards[], maintenance_tickets[], handover_document_md }` → appends to `data/shifts_memory.json` + `.md`.
+- **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/presets.json` (demo scenarios).
 
 ## 7. Current Status
-- [ ] Sample factory dataset (`data/`)
-- [ ] Core AI agent + tools (`backend/`)
-- [ ] Demo UI + visible agent trace (`frontend/`)
-- [ ] End-to-end 60s demo test
+- [x] Sample factory dataset (`data/` — 3 past shifts + 2 demo presets, planted recurring Ekstruder-02 pattern)
+- [x] Core AI agent + tools (`backend/` — 2-agent FastAPI pipeline, LLM + offline fallback, all endpoints verified)
+- [x] Demo UI + visible agent trace (`frontend/` — React/Vite/Tailwind industrial control-room, builds clean)
+- [x] End-to-end 60s demo test (both presets validated: escalation + clarification + clean shift)

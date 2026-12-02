@@ -1,0 +1,100 @@
+"""Read/write the readable shift memory (JSON source of truth + Markdown mirror)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+JSON_PATH = DATA_DIR / "shifts_memory.json"
+MD_PATH = DATA_DIR / "shifts_memory.md"
+PRESETS_PATH = DATA_DIR / "presets.json"
+
+SEVERITY_BADGE = {"red": "🔴 Kritik", "yellow": "🟡 Nəzarət", "green": "🟢 Tamamlandı"}
+STATUS_LABEL = {
+    "temporary": "Müvəqqəti",
+    "permanent": "Daimi",
+    "pending": "Gözləmədə",
+    "watch": "İzləmədə",
+    "resolved": "Həll olundu",
+    "escalation": "Eskalasiya",
+}
+
+
+def load_memory() -> dict[str, Any]:
+    with JSON_PATH.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_presets() -> dict[str, Any]:
+    with PRESETS_PATH.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def summary_metrics(memory: dict[str, Any]) -> dict[str, Any]:
+    """Headline numbers for the history view: open risks + recurring alerts."""
+    open_risks = 0
+    temporary_by_machine: dict[str, list[str]] = {}
+    for shift in memory.get("shifts", []):
+        for item in shift.get("items", []):
+            if item.get("severity") in ("red", "yellow") and item.get("status") in (
+                "temporary",
+                "pending",
+                "watch",
+            ):
+                open_risks += 1
+            if item.get("status") == "temporary":
+                temporary_by_machine.setdefault(item["machine"], []).append(
+                    shift["shift_name"]
+                )
+    recurring = {m: s for m, s in temporary_by_machine.items() if len(s) >= 2}
+    return {
+        "total_shifts": len(memory.get("shifts", [])),
+        "open_risks": open_risks,
+        "recurring_alerts": len(recurring),
+        "recurring_detail": recurring,
+    }
+
+
+def _render_md(memory: dict[str, Any]) -> str:
+    lines = [
+        "# Növbə Yaddaşı — AzPolimer İstehsalat, Xətt №2",
+        "",
+        "> Bu fayl `shifts_memory.json`-un insan üçün oxunaqlı güzgüsüdür. "
+        "Agent hər təsdiqdən sonra avtomatik yenilənir.",
+        "",
+        f"**Sahə:** {memory.get('site', '')}",
+        f"**Avadanlıqlar:** {', '.join(memory.get('machines', []))}",
+        f"**Son yenilənmə:** {memory.get('updated_at', '')}",
+        "",
+        "---",
+        "",
+    ]
+    for shift in memory.get("shifts", []):
+        lines.append(f"## {shift['shift_name']} — {shift.get('date', '')}")
+        lines.append(
+            f"- **Təhvil verən:** {shift.get('operator_out', '—')} → "
+            f"**Təhvil alan:** {shift.get('operator_in', '—')}"
+        )
+        lines.append("")
+        lines.append("| Avadanlıq | Səviyyə | Status | Qeyd |")
+        lines.append("|---|---|---|---|")
+        for item in shift.get("items", []):
+            badge = SEVERITY_BADGE.get(item.get("severity", ""), item.get("severity", ""))
+            status = STATUS_LABEL.get(item.get("status", ""), item.get("status", ""))
+            detail = str(item.get("detail", "")).replace("\n", " ")
+            lines.append(f"| {item['machine']} | {badge} | {status} | {detail} |")
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def append_shift(shift: dict[str, Any]) -> dict[str, Any]:
+    """Append a confirmed shift to both the JSON source and the Markdown mirror."""
+    memory = load_memory()
+    memory["shifts"].append(shift)
+    memory["updated_at"] = shift.get("date", memory.get("updated_at", ""))
+    with JSON_PATH.open("w", encoding="utf-8") as fh:
+        json.dump(memory, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    MD_PATH.write_text(_render_md(memory), encoding="utf-8")
+    return memory
