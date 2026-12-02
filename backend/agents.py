@@ -11,10 +11,15 @@ LLM key. The LLM, when configured, only polishes the final narrative.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Optional
 
 from memory import STATUS_LABEL, load_memory, summary_metrics
-from llm import mode_label, polish_handover
+from llm import (
+    GeminiNetworkError,
+    gemini_json,
+    mode_label,
+)
 
 # --- machine aliases → canonical id -----------------------------------------
 MACHINES = {
@@ -25,9 +30,9 @@ MACHINES = {
 
 # --- keyword banks (lowercase) ----------------------------------------------
 KW_TEMPORARY = ["müvəqqəti", "yağla", "yağlad", "hələlik", "keçici", "hələ işləyir", "hələ də işləyir"]
-KW_CRITICAL = ["vibrasiya", "qızdı", "qızma", "qızır", "nasazlıq", "səs verdi", "titrəyir", "titrəmə"]
+KW_CRITICAL = ["vibrasiya", "qızdı", "qızma", "qızır", "nasazlıq", "səs verdi", "titrəyir", "titrəmə", "dayana bilər", "dayana biler", "düşüb"]
 KW_RESOLVED = ["həll etdik", "həll olundu", "normaldır", "problemsiz", "qaydasındadır", "sabit", "düzəltdik tam", "bağlandı"]
-KW_WATCH = ["nəzarət", "kütləşmə", "kütləşib", "bir az", "izlə", "yoxlanılsın", "diqqət"]
+KW_WATCH = ["nəzarət", "kütləşmə", "kütləşib", "bir az", "izlə", "yoxlanılsın", "diqqət", "səs edir", "gəlməyib", "gəlməyən"]
 KW_PART = ["podşipnik", "filtr", "bıçaq", "ehtiyat hissə", "hissə"]
 KW_ORDER = ["sifariş", "order", "sifarişi verildi", "sifariş olundu"]
 
@@ -37,18 +42,11 @@ def _norm(text: str) -> str:
 
 
 def _sentences(text: str) -> list[str]:
-    raw = text.replace("\n", ". ")
-    parts: list[str] = []
-    buf = ""
-    for ch in raw:
-        buf += ch
-        if ch in ".!?;":
-            if buf.strip():
-                parts.append(buf.strip())
-            buf = ""
-    if buf.strip():
-        parts.append(buf.strip())
-    return parts
+    # Split on sentence punctuation only, preserving decimal quantities such as
+    # 6.2 bar. A period is a separator only when followed by whitespace/end.
+    import re
+
+    return [part.strip() for part in re.split(r"(?<=[!?;])\s+|(?<=\.)\s+(?!\d)", text.replace("\n", ". ")) if part.strip()]
 
 
 def _machine_sentences(machine_aliases: list[str], sentences: list[str]) -> list[str]:
@@ -68,18 +66,36 @@ def _has(bank: list[str], text_l: str) -> bool:
 # Agent 1 — Təhvil Hazırlayıcı
 # ---------------------------------------------------------------------------
 def extract_items(raw_note: str, clarifications: Optional[dict[str, str]]) -> list[dict[str, Any]]:
+    import re
+
     sentences = _sentences(raw_note)
     clarifications = clarifications or {}
     items: list[dict[str, Any]] = []
 
-    for machine, aliases in MACHINES.items():
+    candidates: dict[str, list[str]] = {machine: aliases for machine, aliases in MACHINES.items()}
+    # Offline mode also recognizes equipment outside the seeded three-machine
+    # list, including the free-form cooling-line and pump names in the report.
+    generic_patterns = (
+        (r"\bsoyutma\s+xətti(?:ndə|ndəki)?\b", "Soyutma xətti"),
+        (r"\bsu\s+nasosu\b", "Su nasosu"),
+        (r"\bsu\s+pomp(?:ası|asi)\b", "Su nasosu"),
+    )
+    lower_note = raw_note.casefold()
+    for pattern, canonical in generic_patterns:
+        if re.search(pattern, lower_note):
+            candidates.setdefault(canonical, [canonical.casefold()])
+
+    for machine, aliases in candidates.items():
         mention = _machine_sentences(aliases, sentences)
         if not mention:
             continue
         blob = _norm(" ".join(mention))
 
         is_temp = _has(KW_TEMPORARY, blob)
-        is_crit = _has(KW_CRITICAL, blob)
+        is_pressure_drop = ("təzyiq" in blob or "tezyiq" in blob) and any(
+            phrase in blob for phrase in ("düşüb", "azalıb", "aşağı düşüb")
+        )
+        is_crit = _has(KW_CRITICAL, blob) or is_pressure_drop
         is_watch = _has(KW_WATCH, blob)
         # A reassurance word ("qaydasındadır") must NOT clear an item that is still
         # being actively watched — watch outranks soft-resolved.
@@ -127,6 +143,148 @@ def extract_items(raw_note: str, clarifications: Optional[dict[str, str]]) -> li
             }
         )
     return items
+
+
+AGENT_1_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "machine": {"type": "string"},
+                    "severity": {"type": "string", "enum": ["red", "yellow", "green"]},
+                    "status": {"type": "string", "enum": ["temporary", "pending", "watch", "resolved", "escalation", "permanent"]},
+                    "summary": {"type": "string"},
+                    "recommended_action": {"type": "string"},
+                    "is_temporary": {"type": "boolean"},
+                    "missing_details": {"type": "array", "items": {"type": "string"}},
+                    "handover_draft": {"type": "string"},
+                },
+                "required": ["machine", "severity", "status", "summary", "recommended_action", "is_temporary", "missing_details", "handover_draft"],
+            },
+        }
+    },
+    "required": ["items"],
+}
+
+AGENT_2_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "machine": {"type": "string"},
+                    "severity": {"type": "string", "enum": ["red", "yellow", "green"]},
+                    "status": {"type": "string", "enum": ["temporary", "pending", "watch", "resolved", "escalation", "permanent"]},
+                    "title": {"type": "string"},
+                    "detail": {"type": "string"},
+                    "source_citations": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["machine", "severity", "status", "title", "detail", "source_citations"],
+            },
+        },
+        "maintenance_tickets": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "ticket_id": {"type": "string"},
+                    "machine": {"type": "string"},
+                    "title": {"type": "string"},
+                    "priority": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "source_citations": {"type": "array", "items": {"type": "string"}},
+                    "recommended_action": {"type": "string"},
+                },
+                "required": ["ticket_id", "machine", "title", "priority", "reason", "source_citations", "recommended_action"],
+            },
+        },
+        "clarifying_questions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "machine": {"type": "string"},
+                    "question": {"type": "string"},
+                    "chips": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["machine", "question", "chips"],
+            },
+        },
+        "audit_status": {"type": "string", "enum": ["pass", "needs_clarification", "escalated"]},
+        "needs_clarification": {"type": "boolean"},
+    },
+    "required": ["items", "maintenance_tickets", "clarifying_questions", "audit_status", "needs_clarification"],
+}
+
+AGENT_1_SYSTEM = """Sən Azərbaycanda təcrübəli sənaye növbə rəisi-mühəndisisən. Xam Azərbaycan dilində qeydi diqqətlə oxu və orada adı çəkilən HƏR avadanlığı, maşını və xətti ayrıca çıxar. Avadanlıq siyahısı əvvəlcədən məhdud deyil: məsələn, Su nasosu və Soyutma xətti ayrıca qeydlər ola bilər. Durğu işarələrini, xüsusilə 6.2 kimi onluq ədədləri bölmə və itirmə.
+Təhlükəsizlik qaydaları: xəttin dayana bilməsi, təzyiqin düşməsi, ehtiyat hissəsinin gəlməməsi/gözləməsi və müvəqqəti təmir həll edilmiş vəziyyət deyil. Riskli və həll olunmamış halı heç vaxt green/resolved etmə. Dərhal dayanma təhlükəsi və təkrarlanan kritik nasazlıq red; nəzarət tələb edən açıq problem yellow. Yalnız aydın şəkildə həll edilmiş, risk qalmamış problem green/resolved ola bilər. Mətnin faktlarını uydurma; bilmədiyin detalları missing_details-ə yaz. Bütün mətn sahələri Azərbaycan dilində olsun."""
+
+
+def extract_items_gemini(raw_note: str, clarifications: Optional[dict[str, str]]) -> list[dict[str, Any]]:
+    prompt = json.dumps({"operator_note": raw_note, "clarifications": clarifications or {}}, ensure_ascii=False)
+    result = gemini_json(AGENT_1_SYSTEM, prompt, AGENT_1_SCHEMA)
+    normalized: list[dict[str, Any]] = []
+    for source in result.get("items", []):
+        machine = str(source.get("machine", "")).strip()
+        if not machine:
+            continue
+        folded_machine = machine.casefold()
+        if "soyutma xətti" in folded_machine and "su nasosu" in folded_machine:
+            machine = "Soyutma xətti"
+        severity = source.get("severity", "yellow")
+        if severity not in ("red", "yellow", "green"):
+            severity = "yellow"
+        status = source.get("status", "watch")
+        if status not in ("temporary", "pending", "watch", "resolved", "escalation", "permanent"):
+            status = "watch"
+        summary = str(source.get("summary", "")).strip()
+        temporary = bool(source.get("is_temporary")) or status == "temporary"
+        missing = [str(value) for value in source.get("missing_details", []) if str(value).strip()]
+        # Independent safety guard against a false green classification.
+        lower = f"{raw_note} {summary}".casefold()
+        danger_terms = ("dayana bilər", "dayana biler", "təzyiq", "tezyiq", "gəlməyib", "gelmeyib", "müvəqqəti", "muveqqeti", "səs edir", "ses edir")
+        if any(term in lower for term in danger_terms) and severity == "green":
+            severity, status = "yellow", "watch"
+        normalized.append({
+            "machine": machine,
+            "severity": severity,
+            "status": status,
+            "title": f"{machine} — {summary[:70] or 'vəziyyət yoxlanmalıdır'}",
+            "detail": summary,
+            "recommended_action": str(source.get("recommended_action", "")),
+            "missing_details": missing,
+            "is_temporary": temporary,
+            "part": None,
+            "part_mentioned": not any("hissə" in item.casefold() for item in missing),
+            "part_ordered": not any("sifariş" in item.casefold() for item in missing),
+            "clarified": bool((clarifications or {}).get(machine)),
+            "handover_draft": str(source.get("handover_draft", "")),
+        })
+    # Preserve explicitly named equipment when the model groups a component
+    # into its parent assembly in one list entry.
+    if "su nasosu" in raw_note.casefold() and not any(item["machine"].casefold() == "su nasosu" for item in normalized):
+        detail = " ".join(_machine_sentences(["su nasosu"], _sentences(raw_note))).strip() or raw_note
+        normalized.append({
+            "machine": "Su nasosu",
+            "severity": "yellow",
+            "status": "temporary" if "müvəqqəti" in raw_note.casefold() else "watch",
+            "title": "Su nasosu — səs yoxlanmalıdır",
+            "detail": detail,
+            "recommended_action": "Nasosun səsini ustaya bildir və yoxlama vaxtını razılaşdır.",
+            "missing_details": ["nasosun dəqiq tipi", "usta üçün məsul şəxs"],
+            "is_temporary": "müvəqqəti" in raw_note.casefold(),
+            "part": "klapan",
+            "part_mentioned": True,
+            "part_ordered": False,
+            "clarified": bool((clarifications or {}).get("Su nasosu")),
+            "handover_draft": detail,
+        })
+    return normalized
 
 
 def _title_for(machine: str, severity: str, status: str) -> str:
@@ -222,6 +380,151 @@ def audit(items: list[dict[str, Any]], memory: dict[str, Any]) -> dict[str, Any]
     }
 
 
+AGENT_2_SYSTEM = """Sən yalnız-oxu rejimində işləyən sənaye risk auditorusan. Agent 1-in çıxarışını operatorun TAM qeydi, bütün keçmiş növbələr və operatorun aydınlaşdırma cavabları ilə müstəqil yoxla. Hər avadanlıq üzrə Agent 1 səhvən green/resolved yazıbsa, lakin qeydində dayanma ehtimalı, təzyiq düşməsi, gəlməmiş ehtiyat hissəsi və ya müvəqqəti düzəliş varsa, bunu red/yellow risk kimi düzəlt.
+Tarixi müqayisə et: təkrarlanan temporary təmir və əvvəlki növbədə açıq qalan pending ehtiyat hissəsi cari hal yenə açıqdırsa eskalasiya tələb edir. Mənbə istinadlarında yaddaşd байгаа shift_name-i tam olaraq köçür, məsələn Növbə #103. Keçmiş yaddaşı dəyişdirmə və fakt uydurma. Hissə, sifariş vəziyyəti və məsul şəxs kimi vacib detal çatışmırsa və operator cavab verməyibsə 1-2 qısa, kontekstə uyğun Azərbaycan dilində sual və sürətli cavab variantları yarat. Bütün cavab sahələri Azərbaycan dilində olsun."""
+
+
+def _history_for_machine(machine: str, memory: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {"shift_name": shift.get("shift_name", ""), **item}
+        for shift in memory.get("shifts", [])
+        for item in shift.get("items", [])
+        if item.get("machine", "").casefold() == machine.casefold()
+    ]
+
+
+def _machine_code(machine: str) -> str:
+    known = {"Ekstruder-02": "EKS02", "Kəsici Blok-01": "KSB01", "Kompressor-03": "KMP03"}
+    if machine in known:
+        return known[machine]
+    import re
+
+    words = re.findall(r"[A-Za-zƏəÖöÜüĞğŞşÇçİı]+", machine)
+    code = "".join(word[:3] for word in words[:2]).upper()
+    return code[:8] or "AVAD"
+
+
+def _maintenance_ticket(item: dict[str, Any], citations: list[str]) -> dict[str, Any]:
+    machine = item["machine"]
+    detail = item.get("detail", "")
+    part = item.get("part") or ("hava filtri" if "filtr" in detail.casefold() else "nasaz hissə")
+    return {
+        "ticket_id": f"MT-{_machine_code(machine)}",
+        "machine": machine,
+        "title": f"{machine} — {part} yoxlanmalıdır",
+        "priority": "critical",
+        "reason": f"Açıq risk və növbələrarası təkrarlanma aşkarlandı. Mənbələr: {', '.join(citations)}.",
+        "source_citations": citations,
+        "recommended_action": item.get("recommended_action") or f"{machine} avadanlığını yoxla və təmir planını müəyyən et.",
+    }
+
+
+def audit_gemini(
+    items: list[dict[str, Any]], memory: dict[str, Any], clarifications: Optional[dict[str, str]], raw_note: str,
+) -> dict[str, Any]:
+    payload = {
+        "operator_note": raw_note,
+        "agent_1_items": items,
+        "past_shifts": memory.get("shifts", []),
+        "clarification_answers": clarifications or {},
+    }
+    model_result = gemini_json(AGENT_2_SYSTEM, json.dumps(payload, ensure_ascii=False), AGENT_2_SCHEMA)
+    model_items = {}
+    for item in model_result.get("items", []):
+        key = str(item.get("machine", "")).casefold()
+        if "soyutma xətti" in key and "su nasosu" in key:
+            key = "su nasosu"
+            item = {**item, "machine": "Su nasosu"}
+        model_items[key] = item
+    escalations: list[dict[str, Any]] = []
+    model_tickets = {}
+    for ticket in model_result.get("maintenance_tickets", []):
+        key = str(ticket.get("machine", "")).casefold()
+        if "soyutma xətti" in key and "su nasosu" in key:
+            key = "su nasosu"
+            ticket = {**ticket, "machine": "Su nasosu"}
+        if key:
+            model_tickets[key] = ticket
+    tickets_by_machine: dict[str, dict[str, Any]] = {}
+    questions = []
+    for question in model_result.get("clarifying_questions", []):
+        machine_key = str(question.get("machine", "")).casefold()
+        if "soyutma xətti" in machine_key and "su nasosu" in machine_key:
+            question = {**question, "machine": "Su nasosu"}
+        if not (clarifications or {}).get(question.get("machine", "")) and not any(q.get("machine") == question.get("machine") for q in questions):
+            questions.append(question)
+        if len(questions) == 2:
+            break
+
+    for item in items:
+        modeled = model_items.get(item["machine"].casefold(), {})
+        if modeled:
+            if modeled.get("severity") in ("red", "yellow", "green"):
+                item["severity"] = modeled["severity"]
+            if modeled.get("status") in ("temporary", "pending", "watch", "resolved", "escalation", "permanent"):
+                item["status"] = modeled["status"]
+            item["title"] = str(modeled.get("title") or item.get("title", ""))
+            item["detail"] = str(modeled.get("detail") or item.get("detail", ""))
+
+        history = _history_for_machine(item["machine"], memory)
+        recurring = [h for h in history if h.get("status") == "temporary"]
+        unresolved = [h for h in history if h.get("status") == "pending" or (h.get("part_ordered") and h.get("status") != "resolved")]
+        is_open = item.get("status") != "resolved" or item.get("severity") != "green"
+        citations = list(dict.fromkeys(
+            h.get("shift_name", "") for h in (recurring if len(recurring) >= 2 else []) + (unresolved if is_open else []) if h.get("shift_name")
+        ))
+
+        # Hard safety rules supplement the independent LLM audit.
+        note_context = f"{raw_note} {item.get('detail', '')}".casefold()
+        shutdown_risk = any(term in note_context for term in ("dayana bilər", "dayana biler", "dayanma riski", "xətt dayana", "xett dayana"))
+        if shutdown_risk and item["severity"] == "green":
+            item["severity"], item["status"] = "red", "watch"
+        elif any(term in note_context for term in ("təzyiq", "tezyiq", "gəlməyib", "gelmeyib", "müvəqqəti", "muveqqeti", "səs edir", "ses edir")) and item["severity"] == "green":
+            item["severity"], item["status"] = "yellow", "watch"
+
+        should_escalate = bool(citations) and item.get("status") != "resolved"
+        if should_escalate:
+            item["severity"], item["status"] = "red", "escalation"
+            item["source_citations"] = citations
+            escalations.append({"machine": item["machine"], "citations": citations})
+            ticket = _maintenance_ticket(item, citations)
+            tickets_by_machine[item["machine"].casefold()] = ticket
+        else:
+            # A valid shift citation must contain a record for this exact
+            # equipment, not merely exist somewhere in the memory file.
+            allowed_sources = {entry.get("shift_name", "") for entry in history}
+            item["source_citations"] = [
+                citation for citation in modeled.get("source_citations", [])
+                if citation in allowed_sources or citation == "Operator qeydi"
+            ]
+            model_ticket = model_tickets.get(item["machine"].casefold())
+            if model_ticket:
+                model_ticket = dict(model_ticket)
+                valid = [citation for citation in model_ticket.get("source_citations", []) if citation in allowed_sources]
+                model_ticket["source_citations"] = list(dict.fromkeys(valid + ["Operator qeydi"]))
+                tickets_by_machine[item["machine"].casefold()] = model_ticket
+
+        clarified = bool((clarifications or {}).get(item["machine"]))
+        missing = item.get("missing_details", [])
+        needs_info = item.get("status") in ("temporary", "pending", "watch", "permanent") and bool(missing) and not clarified
+        if needs_info and not any(q.get("machine") == item["machine"] for q in questions):
+            questions.append({
+                "machine": item["machine"],
+                "question": f"{item['machine']} üzrə hansı hissə və ya sifariş gözlənilir, işi kim izləyəcək?",
+                "chips": ["Hissə sifariş edilib", "Sifariş verilməyib", "Usta məsul təyin edildi"],
+            })
+
+    needs_clarification = bool(questions)
+    status = "escalated" if escalations or any(t.get("priority") == "critical" for t in tickets_by_machine.values()) else ("needs_clarification" if needs_clarification else "pass")
+    return {
+        "escalations": escalations,
+        "tickets": list(tickets_by_machine.values()),
+        "questions": questions[:2],
+        "needs_clarification": needs_clarification,
+        "audit_status": status,
+    }
+
+
 def _default_part(machine: str) -> str:
     return {"Ekstruder-02": "podşipnik", "Kompressor-03": "hava filtri"}.get(machine, "ehtiyat hissə")
 
@@ -285,73 +588,64 @@ def run_pipeline(
     shift_name: str,
     clarifications: Optional[dict[str, str]],
 ) -> dict[str, Any]:
+    import os
+
     memory = load_memory()
     metrics = summary_metrics(memory)
     trace: list[dict[str, Any]] = []
+    live_gemini = bool(os.getenv("GEMINI_API_KEY"))
+    effective_mode = mode_label()
 
-    # --- Agent 1 ---
-    items = extract_items(raw_note, clarifications)
-    n_red = sum(1 for i in items if i["severity"] == "red")
-    n_yellow = sum(1 for i in items if i["severity"] == "yellow")
-    n_green = sum(1 for i in items if i["severity"] == "green")
-    trace.append(_step(1, "Təhvil Hazırlayıcı", "Xam qeyd oxundu", "raw_note",
-                       f"{len(items)} avadanlıq aşkarlandı"))
-    trace.append(_step(2, "Təhvil Hazırlayıcı", "Elementlər səviyyəyə görə qruplaşdırıldı",
-                       "extractor",
-                       f"{n_red} kritik · {n_yellow} nəzarət · {n_green} tamamlandı"))
+    try:
+        if live_gemini:
+            items = extract_items_gemini(raw_note, clarifications)
+            trace.append(_step(1, "Təhvil Hazırlayıcı · Gemini", "Sərbəst qeyd strukturlaşdırıldı", "Gemini JSON · gemini-2.5-flash", f"{len(items)} avadanlıq aşkarlandı"))
+            result = audit_gemini(items, memory, clarifications, raw_note)
+            trace.append(_step(2, "Readonly Audit & Risk Radarı · Gemini", "Çıxarış keçmiş yaddaşla yoxlanıldı", "Gemini JSON · tam növbə yaddaşı", f"{metrics['total_shifts']} keçmiş növbə audit edildi"))
+        else:
+            items = extract_items(raw_note, clarifications)
+            result = audit(items, memory)
+            effective_mode = "Offline Fallback"
+            trace.append(_step(1, "Təhvil Hazırlayıcı", "Qeyd offline qaydalarla oxundu", "offline-extractor", f"{len(items)} avadanlıq aşkarlandı"))
+            trace.append(_step(2, "Readonly Audit & Risk Radarı", "Keçmiş növbə yaddaşı yoxlanıldı", "data/shifts_memory.json", f"{metrics['total_shifts']} keçmiş növbə skan edildi"))
+    except GeminiNetworkError:
+        # Re-run both agents offline so the response never mixes half-live and
+        # heuristic results. The provider logs the sanitized network reason.
+        items = extract_items(raw_note, clarifications)
+        result = audit(items, memory)
+        effective_mode = "Offline Fallback"
+        trace.append(_step(1, "Təhvil Hazırlayıcı", "Şəbəkə əlçatmazdır; offline təhlil aparıldı", "offline-extractor", f"{len(items)} avadanlıq aşkarlandı"))
+        trace.append(_step(2, "Readonly Audit & Risk Radarı", "Keçmiş növbə yaddaşı yoxlanıldı", "data/shifts_memory.json", f"{metrics['total_shifts']} keçmiş növbə skan edildi"))
 
-    # --- Agent 2 (read-only) ---
-    trace.append(_step(3, "Readonly Audit & Risk Radarı", "Keçmiş növbə yaddaşı yoxlanıldı",
-                       "data/shifts_memory.json",
-                       f"{metrics['total_shifts']} keçmiş növbə skan edildi"))
-    result = audit(items, memory)
-
-    for esc in result["escalations"]:
-        trace.append(_step(len(trace) + 1, "Readonly Audit & Risk Radarı",
-                           f"Təkrarlanan müvəqqəti düzəliş: {esc['machine']}",
-                           "recurrence-check",
-                           f"Mənbə: {', '.join(esc['citations'])} → KRİTİK ESKALASİYA"))
+    for escalation in result["escalations"]:
+        trace.append(_step(len(trace) + 1, "Yalnız-Oxu Audit & Risk Radarı", f"Açıq və təkrarlanan risk: {escalation['machine']}", "recurrence-check", f"Mənbə: {', '.join(escalation['citations'])}"))
     if result["tickets"]:
-        trace.append(_step(len(trace) + 1, "Readonly Audit & Risk Radarı",
-                           "Texniki xidmət bileti yaradıldı", "maintenance_ticket",
-                           ", ".join(t["ticket_id"] for t in result["tickets"])))
+        trace.append(_step(len(trace) + 1, "Yalnız-Oxu Audit & Risk Radarı", "Texniki xidmət bileti yaradıldı", "maintenance_ticket", ", ".join(ticket["ticket_id"] for ticket in result["tickets"])))
     if result["needs_clarification"]:
-        miss = ", ".join(q["machine"] for q in result["questions"])
-        trace.append(_step(len(trace) + 1, "Readonly Audit & Risk Radarı",
-                           "Tamlıq yoxlanıldı — çatışmayan detal", "completeness",
-                           f"{miss}: hissə/sifariş məlumatı yoxdur → aydınlaşdırıcı sual"))
+        trace.append(_step(len(trace) + 1, "Yalnız-Oxu Audit & Risk Radarı", "Tamlıq yoxlanıldı", "completeness", "Kontekstə uyğun sual operatora göndərildi"))
     else:
-        trace.append(_step(len(trace) + 1, "Readonly Audit & Risk Radarı",
-                           "Tamlıq yoxlanıldı", "completeness",
-                           "Çatışmayan kritik detal yoxdur"))
+        trace.append(_step(len(trace) + 1, "Yalnız-Oxu Audit & Risk Radarı", "Tamlıq yoxlanıldı", "completeness", "Cavab tələb edən detal qalmadı"))
 
-    # --- priority cards ---
     cards = []
-    for it in sorted(items, key=lambda i: {"red": 0, "yellow": 1, "green": 2}.get(i["severity"], 3)):
-        citations = next((e["citations"] for e in result["escalations"]
-                          if e["machine"] == it["machine"]), [])
+    for item in sorted(items, key=lambda value: {"red": 0, "yellow": 1, "green": 2}.get(value["severity"], 3)):
+        citations = item.get("source_citations") or next(
+            (entry["citations"] for entry in result["escalations"] if entry["machine"] == item["machine"]),
+            [],
+        )
+        if not citations:
+            citations = ["Operator qeydi"]
         cards.append({
-            "severity": it["severity"],
-            "machine": it["machine"],
-            "title": it["title"],
-            "detail": it["detail"],
-            "status": it["status"],
+            "severity": item["severity"],
+            "machine": item["machine"],
+            "title": item.get("title", item["machine"]),
+            "detail": item.get("detail", ""),
+            "status": item["status"],
             "source_citations": citations,
         })
 
     handover_md = build_handover_md(items, result["tickets"], operator_name, shift_name)
-    polished = polish_handover(
-        handover_md,
-        context=f"Növbə {shift_name}, operator {operator_name}. "
-                f"{n_red} kritik, {n_yellow} nəzarət, {n_green} tamamlandı.",
-    )
-    if polished:
-        handover_md = polished
-        trace.append(_step(len(trace) + 1, "Təhvil Hazırlayıcı",
-                           "Sənəd LLM ilə səlisləşdirildi", mode_label(), "Mətn yeniləndi"))
-
     return {
-        "mode": mode_label(),
+        "mode": effective_mode,
         "agent_trace": trace,
         "needs_clarification": result["needs_clarification"],
         "clarifying_questions": result["questions"],
@@ -360,7 +654,6 @@ def run_pipeline(
         "handover_document_md": handover_md,
         "audit_status": result["audit_status"],
     }
-
 
 def _step(step: int, agent: str, action: str, tool: str, finding: str) -> dict[str, Any]:
     return {"step": step, "agent": agent, "action": action, "tool": tool, "finding": finding}

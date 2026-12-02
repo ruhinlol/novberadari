@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(os.getenv("NOBVERADARI_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 JSON_PATH = DATA_DIR / "shifts_memory.json"
 MD_PATH = DATA_DIR / "shifts_memory.md"
 SEED_PATH = DATA_DIR / "shifts_memory.seed.json"
