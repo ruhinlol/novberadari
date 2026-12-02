@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { ScrollText, Copy, Check, Printer, Eye, EyeOff } from 'lucide-react'
-import { Panel, Button } from './ui'
+import { useEffect, useState } from 'react'
+import { ScrollText, Copy, Check, Printer, X } from 'lucide-react'
+import { Button } from './ui'
 
 // Backend markdown may carry status emoji (🔴🟡🟢); strip them — the text label stays.
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]/gu
 
-// Small, safe markdown → HTML for the handover act preview (headings, tables, lists, bold).
+// Small, safe markdown → HTML for the handover act (headings, tables, lists, bold).
 function renderMd(md) {
-  const lines = md.replace(EMOJI, '').split('\n')
+  const lines = (md || '').replace(EMOJI, '').split('\n')
   const html = []
   let inTable = false
   const bold = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong class="text-fg font-semibold">$1</strong>')
@@ -34,18 +34,21 @@ function renderMd(md) {
   return html.join('')
 }
 
-export default function HandoverPreview({ md }) {
-  const [open, setOpen] = useState(false)
+export default function HandoverModal({ md, open, onClose }) {
   const [copied, setCopied] = useState(false)
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(md)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    } catch { /* clipboard blocked */ }
-  }
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
+  if (!open) return null
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(md); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* blocked */ }
+  }
   const print = () => {
     const w = window.open('', '_blank')
     if (!w) return
@@ -56,33 +59,25 @@ export default function HandoverPreview({ md }) {
       h3{font-size:20px}h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#666;margin:18px 0 4px}</style>
       </head><body>${renderMd(md)}</body></html>`
     )
-    w.document.close()
-    w.print()
+    w.document.close(); w.print()
   }
 
   return (
-    <Panel className="p-6 animate-fade-up">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight text-fg">
-          <ScrollText size={18} className="text-active" aria-hidden="true" /> Növbə Təhvil Aktı
-        </h2>
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={copy} icon={copied ? Check : Copy} className="px-3 py-2 text-xs">
-            {copied ? 'Kopyalandı' : 'Kopyala'}
-          </Button>
-          <Button variant="ghost" onClick={print} icon={Printer} className="px-3 py-2 text-xs">Çap et</Button>
-          <Button variant="ghost" onClick={() => setOpen((o) => !o)} icon={open ? EyeOff : Eye} className="px-3 py-2 text-xs">
-            {open ? 'Gizlət' : 'Göstər'}
-          </Button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Növbə Təhvil Aktı">
+      <button className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-label="Bağla" onClick={onClose} />
+      <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-line bg-surface-1 shadow-panel animate-fade-up">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight text-fg">
+            <ScrollText size={18} className="text-active" aria-hidden="true" /> Növbə Təhvil Aktı
+          </h2>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={copy} icon={copied ? Check : Copy} className="px-3 py-2 text-xs">{copied ? 'Kopyalandı' : 'Kopyala'}</Button>
+            <Button variant="ghost" onClick={print} icon={Printer} className="px-3 py-2 text-xs">Çap et</Button>
+            <Button variant="ghost" onClick={onClose} icon={X} className="px-3 py-2 text-xs" aria-label="Bağla">Bağla</Button>
+          </div>
         </div>
+        <div className="min-h-0 flex-1 overflow-auto p-6" dangerouslySetInnerHTML={{ __html: renderMd(md) }} />
       </div>
-
-      {open ? (
-        <div className="mt-4 max-h-[440px] overflow-auto rounded-xl border border-line bg-surface-1 p-5"
-          dangerouslySetInnerHTML={{ __html: renderMd(md) }} />
-      ) : (
-        <p className="mt-3 text-xs text-muted">Rəsmi təhvil aktını önizləmək, kopyalamaq və ya çap etmək üçün “Göstər” düyməsini seçin.</p>
-      )}
-    </Panel>
+    </div>
   )
 }

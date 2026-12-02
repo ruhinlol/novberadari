@@ -13,26 +13,22 @@
 
 | Avadanlıq | Səviyyə | Status | Qeyd |
 |---|---|---|---|
-| Ekstruder-02 | 🔴 Kritik | Müvəqqəti | Podşipnikdə vibrasiya və qızma. Müvəqqəti yağlandı — **podşipnik dəyişilməlidir**. (ehtiyat hissə sifariş olunmayıb) |
-| Kompressor-03 | 🟢 Tamamlandı | Həll olundu | Təzyiq normaya salındı. |
+| Ekstruder-02 | 🔴 Kritik | Müvəqqəti | Ekstruder-02 podşipnikində güclü vibrasiya və qızma müşahidə olundu. Müvəqqəti yağlandı, iş davam etdi. Podşipnik dəyişilməlidir. |
+| Kompressor-03 | 🟢 Tamamlandı | Həll olundu | Kompressor-03 təzyiqi stabilləşdirildi, problem yoxdur. |
 
 ## Növbə #102 — 2026-11-30
 - **Təhvil verən:** Elçin Məmmədov → **Təhvil alan:** Tural Hüseynov
 
 | Avadanlıq | Səviyyə | Status | Qeyd |
 |---|---|---|---|
-| Ekstruder-02 | 🔴 Kritik | Müvəqqəti | Podşipnik yenidən qızdı, təkrar **müvəqqəti yağlandı**. Podşipnik hələ dəyişilməyib. |
-| Kəsici Blok-01 | 🟡 Nəzarət | İzləmədə | Bıçaq bir qədər kütləşib, nəzarət tələb olunur. |
+| Ekstruder-02 | 🔴 Kritik | Müvəqqəti | Ekstruder-02 podşipniki yenidən qızdı və səs verdi. Növbəti dayanmada yenidən müvəqqəti yağlandı. Podşipnik hələ də dəyişilməyib. |
+| Kəsici Blok-01 | 🟡 Nəzarət | İzləmədə | Kəsici Blok-01 bıçağı bir qədər kütləşib, kəsik keyfiyyəti normaya yaxındır. Növbəti növbədə nəzarət edilsin. |
 
 ## Növbə #103 — 2026-12-01
 - **Təhvil verən:** Tural Hüseynov → **Təhvil alan:** Rəşad Əliyev
 
 | Avadanlıq | Səviyyə | Status | Qeyd |
 |---|---|---|---|
-| Kompressor-03 | 🟡 Nəzarət | Gözləmədə | Hava filtri çirklənib, **filtr sifarişi gözləmədə** qalır. |
-| Ekstruder-02 | 🟢 Tamamlandı | Həll olundu | Temperatur sabit qaldı. |
+| Kompressor-03 | 🟡 Nəzarət | Gözləmədə | Kompressor-03 hava filtri çirklənib, dəyişilməlidir. Filtr sifarişi verilib, lakin hələ gəlməyib — sifariş gözləmədə qalır. |
+| Ekstruder-02 | 🟢 Tamamlandı | Həll olundu | Ekstruder-02 temperaturu bu növbədə sabit qaldı, əlavə müdaxilə olmadı. |
 
----
-
-### 📡 Radar qeydi
-Ekstruder-02 podşipniki **#101 və #102** növbələrində yalnız müvəqqəti yağlanıb — təkrarlanan müvəqqəti düzəliş. Kompressor-03 filtr sifarişi **#103**-dən bəri gözləmədədir.

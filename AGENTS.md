@@ -42,7 +42,8 @@
 - `GET /api/history` → `{ site, machines[], shifts[], metrics: { total_shifts, open_risks, recurring_alerts, recurring_detail } }`.
 - `POST /api/analyze` ← `{ raw_note, operator_name, shift_name, clarifications? }` → `{ mode, agent_trace[], needs_clarification, clarifying_questions[{machine,question,chips[]}], priority_cards[{severity,machine,title,detail,status,source_citations[]}], maintenance_tickets[{ticket_id,machine,title,priority,reason,source_citations[],recommended_action}], handover_document_md, audit_status }`.
 - `POST /api/confirm` ← `{ shift_name, operator_name, operator_out, priority_cards[], maintenance_tickets[], handover_document_md }` → appends to `data/shifts_memory.json` + `.md`.
-- **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/presets.json` (demo scenarios).
+- `POST /api/reset` → restores the clean 3-shift seed (#101–#103) to `shifts_memory.json` + `.md`; returns `{ status, total_shifts, shifts[], metrics }`. Demo reset.
+- **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/shifts_memory.seed.json` (clean reset seed), `data/presets.json` (demo scenarios).
 
 ## 7. Current Status
 - [x] Sample factory dataset (`data/` — 3 past shifts + 2 demo presets, planted recurring Ekstruder-02 pattern)

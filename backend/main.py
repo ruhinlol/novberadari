@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from agents import run_pipeline
 from llm import mode_label
-from memory import append_shift, load_memory, load_presets, summary_metrics
+from memory import append_shift, load_memory, load_presets, reset_memory, summary_metrics
 from models import AnalyzeRequest, AnalyzeResponse, ConfirmRequest
 
 app = FastAPI(title="NövbəRadarı API", version="1.0.0")
@@ -30,6 +30,18 @@ def health() -> dict[str, Any]:
 @app.get("/api/presets")
 def presets() -> dict[str, Any]:
     return load_presets()
+
+
+@app.post("/api/reset")
+def reset() -> dict[str, Any]:
+    """Demo reset — restore the clean 3 initial shifts (#101-#103)."""
+    memory = reset_memory()
+    return {
+        "status": "reset",
+        "total_shifts": len(memory.get("shifts", [])),
+        "shifts": [s["shift_name"] for s in memory.get("shifts", [])],
+        "metrics": summary_metrics(memory),
+    }
 
 
 @app.get("/api/history")

@@ -18,3 +18,4 @@ export const analyze = (payload) =>
   req('/api/analyze', { method: 'POST', body: JSON.stringify(payload) })
 export const confirm = (payload) =>
   req('/api/confirm', { method: 'POST', body: JSON.stringify(payload) })
+export const reset = () => req('/api/reset', { method: 'POST' })

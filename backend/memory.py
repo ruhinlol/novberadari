@@ -8,6 +8,7 @@ from typing import Any
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 JSON_PATH = DATA_DIR / "shifts_memory.json"
 MD_PATH = DATA_DIR / "shifts_memory.md"
+SEED_PATH = DATA_DIR / "shifts_memory.seed.json"
 PRESETS_PATH = DATA_DIR / "presets.json"
 
 SEVERITY_BADGE = {"red": "🔴 Kritik", "yellow": "🟡 Nəzarət", "green": "🟢 Tamamlandı"}
@@ -86,6 +87,21 @@ def _render_md(memory: dict[str, Any]) -> str:
             lines.append(f"| {item['machine']} | {badge} | {status} | {detail} |")
         lines.append("")
     return "\n".join(lines) + "\n"
+
+
+def reset_memory() -> dict[str, Any]:
+    """Restore the clean 3-shift seed (#101-#103) to both JSON + Markdown.
+
+    Used by the demo reset so the radar can be re-run from scratch for each
+    mentor / jury walkthrough.
+    """
+    with SEED_PATH.open(encoding="utf-8") as fh:
+        memory = json.load(fh)
+    with JSON_PATH.open("w", encoding="utf-8") as fh:
+        json.dump(memory, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    MD_PATH.write_text(_render_md(memory), encoding="utf-8")
+    return memory
 
 
 def append_shift(shift: dict[str, Any]) -> dict[str, Any]:

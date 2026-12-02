@@ -1,0 +1,88 @@
+{
+  "site": "AzPolimer İstehsalat — Xətt №2",
+  "machines": ["Ekstruder-02", "Kəsici Blok-01", "Kompressor-03"],
+  "updated_at": "2026-12-01",
+  "shifts": [
+    {
+      "shift_id": 101,
+      "shift_name": "Növbə #101",
+      "date": "2026-11-29",
+      "operator_out": "Rəşad Əliyev",
+      "operator_in": "Elçin Məmmədov",
+      "items": [
+        {
+          "machine": "Ekstruder-02",
+          "severity": "red",
+          "status": "temporary",
+          "title": "Podşipnik vibrasiyası və qızma",
+          "detail": "Ekstruder-02 podşipnikində güclü vibrasiya və qızma müşahidə olundu. Müvəqqəti yağlandı, iş davam etdi. Podşipnik dəyişilməlidir.",
+          "part": "podşipnik",
+          "part_ordered": false
+        },
+        {
+          "machine": "Kompressor-03",
+          "severity": "green",
+          "status": "resolved",
+          "title": "Təzyiq normaya salındı",
+          "detail": "Kompressor-03 təzyiqi stabilləşdirildi, problem yoxdur.",
+          "part": null,
+          "part_ordered": false
+        }
+      ]
+    },
+    {
+      "shift_id": 102,
+      "shift_name": "Növbə #102",
+      "date": "2026-11-30",
+      "operator_out": "Elçin Məmmədov",
+      "operator_in": "Tural Hüseynov",
+      "items": [
+        {
+          "machine": "Ekstruder-02",
+          "severity": "red",
+          "status": "temporary",
+          "title": "Podşipnik yenidən qızdı",
+          "detail": "Ekstruder-02 podşipniki yenidən qızdı və səs verdi. Növbəti dayanmada yenidən müvəqqəti yağlandı. Podşipnik hələ də dəyişilməyib.",
+          "part": "podşipnik",
+          "part_ordered": false
+        },
+        {
+          "machine": "Kəsici Blok-01",
+          "severity": "yellow",
+          "status": "watch",
+          "title": "Bıçaq kütləşməsi",
+          "detail": "Kəsici Blok-01 bıçağı bir qədər kütləşib, kəsik keyfiyyəti normaya yaxındır. Növbəti növbədə nəzarət edilsin.",
+          "part": null,
+          "part_ordered": false
+        }
+      ]
+    },
+    {
+      "shift_id": 103,
+      "shift_name": "Növbə #103",
+      "date": "2026-12-01",
+      "operator_out": "Tural Hüseynov",
+      "operator_in": "Rəşad Əliyev",
+      "items": [
+        {
+          "machine": "Kompressor-03",
+          "severity": "yellow",
+          "status": "pending",
+          "title": "Filtr sifarişi gözləmədə",
+          "detail": "Kompressor-03 hava filtri çirklənib, dəyişilməlidir. Filtr sifarişi verilib, lakin hələ gəlməyib — sifariş gözləmədə qalır.",
+          "part": "hava filtri",
+          "part_ordered": true
+        },
+        {
+          "machine": "Ekstruder-02",
+          "severity": "green",
+          "status": "resolved",
+          "title": "Temperatur sabit",
+          "detail": "Ekstruder-02 temperaturu bu növbədə sabit qaldı, əlavə müdaxilə olmadı.",
+          "part": null,
+          "part_ordered": false
+        }
+      ]
+    }
+  ]
+}

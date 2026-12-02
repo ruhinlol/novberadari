@@ -137,11 +137,11 @@ export default function PriorityDashboard({ cards, tickets }) {
   }
 
   return (
-    <Panel className="p-6 animate-fade-up">
+    <Panel className="flex h-full min-h-0 flex-col p-6">
       <SectionHeader step={4} icon={ShieldAlert} title="Prioritet paneli"
         subtitle="Risklər səviyyəyə görə — mənbə istinadları və avtomatik bilet" tone="critical" />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 lg:grid-cols-3 lg:items-start">
         {COLUMN.map((col) => {
           const list = cards.filter((c) => c.severity === col.sev)
           const t = TONE[col.tone]
@@ -165,7 +165,7 @@ export default function PriorityDashboard({ cards, tickets }) {
       </div>
 
       {tickets.length > 0 && (
-        <div className="mt-5 space-y-3">
+        <div className="mt-4 max-h-[42%] shrink-0 space-y-3 overflow-y-auto">
           {tickets.map((t) => <TicketCard key={t.ticket_id} ticket={t} createdAt={createdAt} />)}
         </div>
       )}

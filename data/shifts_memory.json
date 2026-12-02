@@ -1,6 +1,10 @@
 {
   "site": "AzPolimer İstehsalat — Xətt №2",
-  "machines": ["Ekstruder-02", "Kəsici Blok-01", "Kompressor-03"],
+  "machines": [
+    "Ekstruder-02",
+    "Kəsici Blok-01",
+    "Kompressor-03"
+  ],
   "updated_at": "2026-12-01",
   "shifts": [
     {

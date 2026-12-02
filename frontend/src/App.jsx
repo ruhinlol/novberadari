@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Radar, PenLine, ShieldQuestion, ShieldCheck, Radio, RefreshCw, Factory,
-  CircleDot, Check, Loader2, UserCheck, AlertCircle, ArrowRight,
+  CircleDot, Check, Loader2, UserCheck, AlertCircle, ArrowRight, ArrowLeft,
+  RotateCcw, ScrollText,
 } from 'lucide-react'
 import * as api from './api'
 import InputPanel from './components/InputPanel'
 import AgentTrace from './components/AgentTrace'
 import ClarificationGate from './components/ClarificationGate'
 import PriorityDashboard from './components/PriorityDashboard'
-import HandoverPreview from './components/HandoverPreview'
+import HandoverModal from './components/HandoverModal'
 import HistoryViewer from './components/HistoryViewer'
-import { Panel } from './components/ui'
 
 const STEPS = [
   { n: 1, label: 'Daxiletmə', icon: PenLine },
@@ -36,6 +36,10 @@ export default function App() {
   const [incoming, setIncoming] = useState('')
   const [confirmed, setConfirmed] = useState(null)
 
+  const [step, setStep] = useState(1)
+  const [actOpen, setActOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
+
   const stamp = () => {
     const d = new Date()
     const p = (n) => String(n).padStart(2, '0')
@@ -56,13 +60,26 @@ export default function App() {
         raw_note: note, operator_name: operator, shift_name: shift,
         clarifications: clarifications || null,
       })
-      setResult(res)
-      setSystemMode(res.mode)
+      setResult(res); setSystemMode(res.mode)
+      return res
     } catch {
       setError('Backend ilə əlaqə yoxdur. Backend işləyirmi? (port 5050)')
+      return null
     } finally {
       setLoading(false)
     }
+  }
+
+  // Step 1 → run analysis, move to the visible pipeline (Step 2).
+  const handleAnalyze = async () => {
+    setStep(2)
+    await runAnalyze(null)
+  }
+
+  // Step 3 → answer clarification, lock the report, advance to the dashboard.
+  const handleClarify = async (answers) => {
+    const res = await runAnalyze(answers)
+    if (res && !res.needs_clarification) setStep(4)
   }
 
   const signOff = async () => {
@@ -83,28 +100,40 @@ export default function App() {
     }
   }
 
-  const currentStep = useMemo(() => {
-    if (confirmed) return 4
-    if (result && !result.needs_clarification) return 4
-    if (result && result.needs_clarification) return 3
-    if (loading) return 2
-    return 1
-  }, [result, loading, confirmed])
+  const handleReset = async () => {
+    setResetting(true)
+    try {
+      await api.reset()
+      setResult(null); setError(''); setConfirmed(null)
+      setNote(''); setOperator(''); setShift(''); setIncoming('')
+      setActOpen(false); setStep(1)
+      await loadHistory()
+    } catch {
+      setError('Sıfırlama alınmadı. Backend işləyirmi?')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  const showDashboard = result && !result.needs_clarification
+  const enabled = (n) =>
+    n === 1 || (n === 2 && (loading || result)) ||
+    (n === 3 && result?.needs_clarification) || (n === 4 && showDashboard)
+  const goto = (n) => enabled(n) && setStep(n)
 
   const isLive = (systemMode || '').startsWith('Live')
-  const showDashboard = result && !result.needs_clarification
 
   return (
-    <div className="min-h-full">
-      {/* ===== Command header ===== */}
-      <header className="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+    <div className="flex h-screen flex-col overflow-hidden">
+      {/* ===== Command header (fixed) ===== */}
+      <header className="shrink-0 border-b border-line bg-bg/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
-            <span className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-active/30 bg-active/10 shadow-glow-active">
-              <Radar size={22} className="text-active" aria-hidden="true" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-active/30 bg-active/10 shadow-glow-active">
+              <Radar size={21} className="text-active" aria-hidden="true" />
             </span>
             <div>
-              <h1 className="font-display text-xl font-bold tracking-tight text-fg">
+              <h1 className="font-display text-lg font-bold tracking-tight text-fg">
                 Növbə<span className="text-active">Radarı</span>
               </h1>
               <p className="flex items-center gap-1.5 text-[11px] text-muted">
@@ -127,30 +156,38 @@ export default function App() {
             </span>
             {systemMode ? (
               <span className={`pill ${isLive ? 'border-success/45 bg-success/10 text-success' : 'border-warn/45 bg-warn/10 text-warn'}`}>
-                {isLive ? <Radio size={13} /> : <ShieldCheck size={13} />}
-                {isLive ? 'Canlı LLM' : 'Ehtiyat rejimi'}
+                {isLive ? <Radio size={13} /> : <ShieldCheck size={13} />}{isLive ? 'Canlı LLM' : 'Ehtiyat rejimi'}
               </span>
             ) : (
               <span className="pill border-critical/45 bg-critical/10 text-critical"><AlertCircle size={13} /> Əlaqə yoxdur</span>
             )}
+            <button onClick={handleReset} disabled={resetting}
+              title="Demoyu təmiz 3 növbəyə (#101–#103) sıfırla"
+              className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted transition-all hover:border-critical/50 hover:text-critical disabled:opacity-50">
+              {resetting ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Sıfırla
+            </button>
           </div>
         </div>
 
-        {/* At-a-glance 4-step workflow rail */}
-        <div className="mx-auto flex max-w-[1500px] items-center gap-1 overflow-x-auto px-6 pb-3">
+        {/* Clickable 4-step stage switcher */}
+        <div className="mx-auto flex max-w-[1500px] items-center gap-1 overflow-x-auto px-6 pb-2.5">
           {STEPS.map((s, i) => {
-            const active = currentStep === s.n
-            const done = currentStep > s.n
+            const active = step === s.n
+            const done = step > s.n && enabled(s.n)
+            const canGo = enabled(s.n)
             return (
               <div key={s.n} className="flex items-center">
-                <div className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 transition-all ${
-                  active ? 'border-active/50 bg-active/10 text-active'
-                    : done ? 'border-success/40 bg-success/5 text-success' : 'border-line bg-surface-1 text-faint'
-                }`}>
+                <button onClick={() => goto(s.n)} disabled={!canGo} aria-current={active ? 'step' : undefined}
+                  className={`focus-ring flex items-center gap-2 rounded-lg border px-3 py-1.5 transition-all ${
+                    active ? 'border-active/50 bg-active/10 text-active'
+                      : done ? 'border-success/40 bg-success/5 text-success hover:bg-success/10'
+                      : canGo ? 'border-line bg-surface-1 text-muted hover:border-line-strong hover:text-fg'
+                      : 'cursor-not-allowed border-line bg-surface-1 text-faint opacity-55'
+                  }`}>
                   <span className="mono text-xs font-bold">{done ? <Check size={13} /> : String(s.n).padStart(2, '0')}</span>
                   <s.icon size={14} aria-hidden="true" />
                   <span className="whitespace-nowrap text-xs font-medium">{s.label}</span>
-                </div>
+                </button>
                 {i < STEPS.length - 1 && <ArrowRight size={14} className="mx-0.5 shrink-0 text-line-strong" aria-hidden="true" />}
               </div>
             )
@@ -158,85 +195,95 @@ export default function App() {
         </div>
       </header>
 
-      {/* ===== Workspace ===== */}
-      <main className="mx-auto max-w-[1500px] px-6 py-6">
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] xl:grid-cols-[1.5fr_1fr]">
-          {/* Primary workflow column */}
-          <div className="space-y-6">
-            <InputPanel
-              presets={presets} operator={operator} setOperator={setOperator}
-              shift={shift} setShift={setShift} note={note} setNote={setNote}
-              onAnalyze={() => runAnalyze(null)} loading={loading}
-            />
+      {/* ===== Workspace (fills remaining viewport) ===== */}
+      <main className="mx-auto min-h-0 w-full max-w-[1500px] flex-1 px-6 py-4">
+        <div className="grid h-full min-h-0 gap-5 lg:grid-cols-[1fr_360px]">
+          {/* Stage */}
+          <section className="flex min-h-0 flex-col">
+            <div key={step} className="min-h-0 flex-1 animate-fade-up">
+              {step === 1 && (
+                <InputPanel presets={presets} operator={operator} setOperator={setOperator}
+                  shift={shift} setShift={setShift} note={note} setNote={setNote}
+                  onAnalyze={handleAnalyze} loading={loading} />
+              )}
+              {step === 2 && <AgentTrace trace={result?.agent_trace} mode={result?.mode} loading={loading} />}
+              {step === 3 && result?.needs_clarification && (
+                <ClarificationGate questions={result.clarifying_questions} onSubmit={handleClarify} loading={loading} />
+              )}
+              {step === 4 && showDashboard && (
+                <PriorityDashboard cards={result.priority_cards} tickets={result.maintenance_tickets} />
+              )}
+            </div>
 
             {error && (
-              <div className="flex items-center gap-2 rounded-xl border border-critical/50 bg-critical/10 p-4 text-sm font-semibold text-critical">
+              <div className="mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-critical/50 bg-critical/10 p-3 text-sm font-semibold text-critical">
                 <AlertCircle size={17} aria-hidden="true" /> {error}
               </div>
             )}
 
-            {(loading || result) && <AgentTrace trace={result?.agent_trace} mode={result?.mode} loading={loading} />}
-
-            {result?.needs_clarification && (
-              <ClarificationGate questions={result.clarifying_questions}
-                onSubmit={(answers) => runAnalyze(answers)} loading={loading} />
+            {/* ---- Stage navigation ---- */}
+            {step === 2 && (
+              <div className="mt-3 flex shrink-0 items-center justify-between gap-3">
+                <button onClick={() => goto(1)} className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold text-muted hover:border-line-strong hover:text-fg">
+                  <ArrowLeft size={16} /> Geri
+                </button>
+                <button onClick={() => goto(result?.needs_clarification ? 3 : 4)} disabled={!result || loading}
+                  className="focus-ring inline-flex items-center gap-2 rounded-xl bg-active px-5 py-2.5 text-sm font-bold text-bg shadow-glow-active transition-all hover:brightness-110 disabled:opacity-45 disabled:shadow-none">
+                  Davam et → {result?.needs_clarification ? 'Aydınlaşdırma' : 'Nəticə'} <ArrowRight size={16} />
+                </button>
+              </div>
+            )}
+            {step === 3 && (
+              <div className="mt-3 flex shrink-0">
+                <button onClick={() => goto(2)} className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold text-muted hover:border-line-strong hover:text-fg">
+                  <ArrowLeft size={16} /> Geri
+                </button>
+              </div>
             )}
 
-            {showDashboard && (
-              <>
-                <PriorityDashboard cards={result.priority_cards} tickets={result.maintenance_tickets} />
-
-                {/* Human-in-the-loop sign-off bar */}
-                <Panel className="animate-fade-up overflow-hidden p-0">
-                  <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-5 py-3">
-                    <UserCheck size={17} className="text-success" aria-hidden="true" />
-                    <h2 className="font-display text-base font-semibold text-fg">İnsan təsdiqi — Növbəni Qəbul Et</h2>
+            {/* ---- Step 4: pinned Human-in-the-Loop sign-off bar ---- */}
+            {step === 4 && showDashboard && (
+              <div className="mt-3 shrink-0 rounded-2xl border border-line bg-surface-1 p-3 shadow-panel">
+                {confirmed ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-sm font-semibold text-success">
+                      <ShieldCheck size={19} aria-hidden="true" />
+                      <span><span className="mono">{confirmed.shift_name}</span> təsdiqləndi və yaddaşa yazıldı · Ümumi növbə: <span className="mono">{confirmed.total_shifts}</span></span>
+                    </div>
+                    <button onClick={() => setActOpen(true)} className="focus-ring inline-flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold text-fg hover:border-active/50 hover:text-active">
+                      <ScrollText size={16} /> Növbə Təhvil Aktı
+                    </button>
                   </div>
-                  <div className="p-5">
-                    {confirmed ? (
-                      <div className="flex items-center gap-3 rounded-xl border border-success/45 bg-success/10 p-4 text-sm font-semibold text-success">
-                        <ShieldCheck size={20} aria-hidden="true" />
-                        <span>
-                          <span className="mono">{confirmed.shift_name}</span> təsdiqləndi və yaddaşa yazıldı.
-                          Ümumi növbə sayı: <span className="mono">{confirmed.total_shifts}</span>
-                        </span>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="mb-3 text-xs text-muted">
-                          Növbəni qəbul edən operator kritik riskləri gördüyünü təsdiqləyir və məsuliyyəti öz üzərinə götürür.
-                        </p>
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                          <label className="flex-1">
-                            <span className="sr-only">Qəbul edən operator adı</span>
-                            <input value={incoming} onChange={(e) => setIncoming(e.target.value)}
-                              placeholder="Qəbul edən operatorun adı" className="ctrl focus-ring w-full" />
-                          </label>
-                          <button onClick={signOff} disabled={loading || !incoming.trim()}
-                            className="focus-ring inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-5 py-3 text-sm font-bold text-bg shadow-glow-success transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none">
-                            {loading ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />}
-                            Kritik riskləri gördüm — Növbəni Qəbul Edirəm
-                          </button>
-                        </div>
-                        {!incoming.trim() && (
-                          <p className="mt-2 text-[11px] text-faint">Təsdiq üçün operator adını daxil edin.</p>
-                        )}
-                      </>
-                    )}
+                ) : (
+                  <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+                    <div className="flex items-center gap-2 text-xs text-muted lg:w-56">
+                      <UserCheck size={16} className="shrink-0 text-success" aria-hidden="true" />
+                      Növbəni qəbul edən operator məsuliyyəti öz üzərinə götürür.
+                    </div>
+                    <input value={incoming} onChange={(e) => setIncoming(e.target.value)}
+                      placeholder="Qəbul edən operatorun adı" className="ctrl focus-ring flex-1" aria-label="Qəbul edən operator adı" />
+                    <button onClick={() => setActOpen(true)} className="focus-ring inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm font-semibold text-fg hover:border-active/50 hover:text-active">
+                      <ScrollText size={16} /> Təhvil Aktı
+                    </button>
+                    <button onClick={signOff} disabled={loading || !incoming.trim()}
+                      className="focus-ring inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-5 py-2.5 text-sm font-bold text-bg shadow-glow-success transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none">
+                      {loading ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />}
+                      Kritik riskləri gördüm — Növbəni Qəbul Edirəm
+                    </button>
                   </div>
-                </Panel>
-
-                <HandoverPreview md={result.handover_document_md} />
-              </>
+                )}
+              </div>
             )}
-          </div>
+          </section>
 
-          {/* Memory sidebar */}
-          <aside className="space-y-6 lg:sticky lg:top-[112px] lg:self-start">
+          {/* Memory sidebar (fixed on the right) */}
+          <aside className="hidden min-h-0 lg:block">
             <HistoryViewer history={history} highlight={confirmed?.shift_name} />
           </aside>
         </div>
       </main>
+
+      <HandoverModal md={result?.handover_document_md} open={actOpen} onClose={() => setActOpen(false)} />
     </div>
   )
 }

@@ -15,7 +15,7 @@ function StatTile({ icon: Icon, label, value, tone }) {
 export default function HistoryViewer({ history, highlight }) {
   if (!history) {
     return (
-      <Panel className="p-6">
+      <Panel className="flex h-full flex-col p-6">
         <SectionHeader icon={Database} title="Növbə Yaddaşı" tone="neutral" />
         <p className="text-xs text-faint">Yaddaş yüklənir…</p>
       </Panel>
@@ -25,11 +25,11 @@ export default function HistoryViewer({ history, highlight }) {
   const recurring = Object.entries(metrics.recurring_detail || {})
 
   return (
-    <Panel className="p-6 animate-fade-up">
+    <Panel className="flex h-full min-h-0 flex-col p-6">
       <SectionHeader icon={Database} title="Növbə Yaddaşı"
         subtitle="Keçmiş növbələr cari risk analizini qidalandırır" tone="success" />
 
-      <div className="mb-4 grid grid-cols-3 gap-2.5">
+      <div className="mb-4 grid shrink-0 grid-cols-3 gap-2.5">
         <StatTile icon={Layers} label="Keçmiş növbə" value={metrics.total_shifts} tone="active" />
         <StatTile icon={AlertCircle} label="Açıq risk" value={metrics.open_risks} tone="warn" />
         <StatTile icon={Repeat} label="Təkrarlanan" value={metrics.recurring_alerts} tone="critical" />
@@ -37,7 +37,7 @@ export default function HistoryViewer({ history, highlight }) {
 
       {/* Recurring-risk indicator — the memory→analysis link */}
       {recurring.length > 0 && (
-        <div className="mb-4 rounded-xl border border-critical/35 bg-critical/5 p-3">
+        <div className="mb-4 shrink-0 rounded-xl border border-critical/35 bg-critical/5 p-3">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-critical">
             <Radar size={13} aria-hidden="true" /> Təkrarlanan risk aşkarlandı
           </p>
@@ -55,8 +55,8 @@ export default function HistoryViewer({ history, highlight }) {
       )}
 
       {/* Recent shifts */}
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Son növbələr</p>
-      <div className="max-h-[420px] space-y-2.5 overflow-auto pr-1">
+      <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-wide text-faint">Son növbələr</p>
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-auto pr-1">
         {[...shifts].reverse().map((s) => {
           const isNew = highlight === s.shift_name
           return (

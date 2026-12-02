@@ -10,10 +10,7 @@ function useSpeech(onText) {
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SR) {
-      setSupported(false)
-      return
-    }
+    if (!SR) { setSupported(false); return }
     const rec = new SR()
     rec.lang = 'az-AZ'
     rec.interimResults = true
@@ -36,17 +33,8 @@ function useSpeech(onText) {
   const toggle = () => {
     const rec = recRef.current
     if (!rec) return
-    if (listening) {
-      rec.stop()
-      setListening(false)
-    } else {
-      try {
-        rec.start()
-        setListening(true)
-      } catch {
-        /* already started */
-      }
-    }
+    if (listening) { rec.stop(); setListening(false) }
+    else { try { rec.start(); setListening(true) } catch { /* already started */ } }
   }
   return { listening, supported, toggle }
 }
@@ -61,46 +49,30 @@ export default function InputPanel({
   presets, operator, setOperator, shift, setShift, note, setNote, onAnalyze, loading,
 }) {
   const [source, setSource] = useState(null) // 'speech' | 'typed' | 'preset'
-  const { listening, supported, toggle } = useSpeech((t) => {
-    setNote(t)
-    setSource('speech')
-  })
+  const { listening, supported, toggle } = useSpeech((t) => { setNote(t); setSource('speech') })
 
   const applyPreset = (p) => {
-    setNote(p.raw_note)
-    setOperator(p.operator_name)
-    setShift(p.shift_name)
-    setSource('preset')
+    setNote(p.raw_note); setOperator(p.operator_name); setShift(p.shift_name); setSource('preset')
   }
-
   const empty = !note.trim()
 
   return (
-    <Panel className="p-6 animate-fade-up">
-      <SectionHeader
-        step={1}
-        icon={PenLine}
-        title="Məlumatın daxil edilməsi"
-        subtitle="Növbə təhvili qeydini yazın və ya səslə diktə edin"
-        tone="active"
-      />
+    <Panel className="flex h-full min-h-0 flex-col p-6">
+      <SectionHeader step={1} icon={PenLine} title="Məlumatın daxil edilməsi"
+        subtitle="Növbə təhvili qeydini yazın və ya səslə diktə edin" tone="active" />
 
-      {/* Operator + shift meta */}
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-muted">Təhvil verən operator</span>
-          <input value={operator} onChange={(e) => setOperator(e.target.value)}
-            placeholder="Ad, Soyad" className="ctrl focus-ring w-full" />
+          <input value={operator} onChange={(e) => setOperator(e.target.value)} placeholder="Ad, Soyad" className="ctrl focus-ring w-full" />
         </label>
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-muted">Növbə</span>
-          <input value={shift} onChange={(e) => setShift(e.target.value)}
-            placeholder="Növbə #104" className="ctrl focus-ring mono w-full" />
+          <input value={shift} onChange={(e) => setShift(e.target.value)} placeholder="Növbə #104" className="ctrl focus-ring mono w-full" />
         </label>
       </div>
 
-      {/* Preset pills */}
-      <div className="mb-4">
+      <div className="mb-3">
         <span className="mb-2 block text-xs font-medium text-muted">Hazır ssenarilər</span>
         <div className="flex flex-wrap gap-2">
           {presets.map((p) => {
@@ -116,23 +88,16 @@ export default function InputPanel({
         </div>
       </div>
 
-      {/* Textarea + mic */}
-      <div className="relative">
-        <textarea
-          value={note}
-          onChange={(e) => { setNote(e.target.value); setSource('typed') }}
-          rows={6}
+      {/* Textarea fills remaining stage height */}
+      <div className="relative min-h-0 flex-1">
+        <textarea value={note} onChange={(e) => { setNote(e.target.value); setSource('typed') }}
           placeholder="Növbə ərzində baş verənləri qeyd edin — nasazlıqlar, müvəqqəti düzəlişlər, gözləyən sifarişlər…"
-          className="ctrl focus-ring w-full resize-none pb-14 leading-relaxed"
-          aria-label="Növbə təhvili qeydi"
-        />
+          className="ctrl focus-ring h-full w-full resize-none pb-14 leading-relaxed" aria-label="Növbə təhvili qeydi" />
 
-        {/* Live waveform while recording */}
         {listening && (
           <div className="pointer-events-none absolute bottom-4 left-4 flex items-end gap-[3px]" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-              <span key={i} className="w-[3px] origin-bottom rounded-full bg-critical animate-wave"
-                style={{ height: 18, animationDelay: `${i * 90}ms` }} />
+              <span key={i} className="w-[3px] origin-bottom rounded-full bg-critical animate-wave" style={{ height: 18, animationDelay: `${i * 90}ms` }} />
             ))}
           </div>
         )}
@@ -141,34 +106,25 @@ export default function InputPanel({
           aria-label={listening ? 'Səs yazısını dayandır' : 'Səslə diktə et (az-AZ)'}
           title={supported ? 'Səslə diktə (az-AZ)' : 'Bu brauzer səs tanımanı dəstəkləmir'}
           className={`focus-ring absolute bottom-3.5 right-3.5 inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
-            listening
-              ? 'border-critical bg-critical/15 text-critical animate-pulse-critical'
+            listening ? 'border-critical bg-critical/15 text-critical animate-pulse-critical'
               : 'border-line bg-surface-3 text-muted hover:border-active/50 hover:text-active disabled:opacity-40'
           }`}>
           {listening ? <Square size={16} fill="currentColor" /> : <Mic size={18} />}
         </button>
       </div>
 
-      {/* Status row: source + listening + validation */}
-      <div className="mt-2.5 flex min-h-[20px] items-center justify-between text-xs">
+      <div className="mt-2.5 flex min-h-[20px] shrink-0 items-center justify-between text-xs">
         <span className="flex items-center gap-1.5 text-muted">
-          {listening ? (
-            <><AudioLines size={13} className="text-critical" /> <span className="text-critical">Dinlənilir — danışın</span></>
-          ) : source === 'speech' ? (
-            <><AudioLines size={13} className="text-active" /> Mənbə: səsli diktə</>
-          ) : source === 'preset' ? (
-            <><Zap size={13} className="text-active" /> Mənbə: hazır ssenari</>
-          ) : source === 'typed' ? (
-            <><Keyboard size={13} className="text-active" /> Mənbə: mətn daxiletmə</>
-          ) : (
-            <><Info size={13} /> Qeyd gözlənilir</>
-          )}
+          {listening ? (<><AudioLines size={13} className="text-critical" /> <span className="text-critical">Dinlənilir — danışın</span></>)
+            : source === 'speech' ? (<><AudioLines size={13} className="text-active" /> Mənbə: səsli diktə</>)
+            : source === 'preset' ? (<><Zap size={13} className="text-active" /> Mənbə: hazır ssenari</>)
+            : source === 'typed' ? (<><Keyboard size={13} className="text-active" /> Mənbə: mətn daxiletmə</>)
+            : (<><Info size={13} /> Qeyd gözlənilir</>)}
         </span>
         {empty && <span className="text-faint">Analiz üçün qeyd tələb olunur</span>}
       </div>
 
-      <Button onClick={onAnalyze} disabled={loading || empty} icon={Zap} iconRight={ArrowRight}
-        className="mt-4 w-full py-3 text-base">
+      <Button onClick={onAnalyze} disabled={loading || empty} icon={Zap} iconRight={ArrowRight} className="mt-3 w-full shrink-0 py-3 text-base">
         {loading ? 'Analiz edilir…' : 'Analiz Et'}
       </Button>
     </Panel>
