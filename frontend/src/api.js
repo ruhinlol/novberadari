@@ -11,6 +11,7 @@ async function req(path, options) {
   return res.json()
 }
 
+export const getHealth = () => req('/api/health')
 export const getHistory = () => req('/api/history')
 export const getPresets = () => req('/api/presets')
 export const analyze = (payload) =>

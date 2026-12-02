@@ -1,62 +1,71 @@
 import { useState } from 'react'
+import { ShieldQuestion, Star, Check, CornerDownLeft, Loader2, AlertCircle } from 'lucide-react'
+import { Panel, Button } from './ui'
 
-// Inline gate shown when Agent 2 needs a missing detail before locking the report.
+// Deliberate safety gate shown when Agent 2 needs a missing detail before locking the report.
 export default function ClarificationGate({ questions, onSubmit, loading }) {
   const [answers, setAnswers] = useState({})
-
-  const setAnswer = (machine, value) =>
-    setAnswers((a) => ({ ...a, [machine]: value }))
-
+  const setAnswer = (machine, value) => setAnswers((a) => ({ ...a, [machine]: value }))
   const allAnswered = questions.every((q) => (answers[q.machine] || '').trim())
 
   return (
-    <section className="rounded-2xl border-2 border-warn/60 bg-warn/5 p-5 shadow-[0_0_24px_rgba(250,204,21,0.15)]">
-      <div className="mb-4 flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warn/20 font-bold text-warn">?</span>
-        <h2 className="text-lg font-bold text-warn">Aydınlaşdırma Lazımdır</h2>
+    <Panel className="animate-fade-up border-warn/40 p-6 shadow-[0_0_28px_-10px_rgba(246,181,60,0.35)]">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-warn/45 bg-warn/10">
+          <ShieldQuestion size={19} className="text-warn" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-display text-lg font-semibold tracking-tight text-fg">Aydınlaşdırma qapısı</h2>
+          <p className="mt-0.5 text-xs text-warn">Hesabat kilidlənmədən əvvəl çatışmayan detal təsdiqlənməlidir</p>
+        </div>
       </div>
-      <p className="mb-4 text-sm text-mutedfg">
-        Agent hesabatı kilidləməzdən əvvəl çatışmayan detalları soruşur:
+
+      <p className="mb-4 flex items-start gap-2 rounded-lg border border-warn/25 bg-warn/5 p-3 text-xs leading-relaxed text-muted">
+        <AlertCircle size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+        <span>Bu detal olmadan ehtiyat hissə təchizatı planlana bilməz və risk növbələr arasında itə bilər. Zəhmət olmasa təsdiqləyin.</span>
       </p>
 
       <div className="space-y-4">
         {questions.map((q) => (
-          <div key={q.machine} className="rounded-xl border border-line bg-surface p-4">
-            <p className="mb-3 font-semibold">
-              <span className="font-mono text-warn">{q.machine}</span> — {q.question}
-            </p>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {q.chips.map((chip) => (
-                <button
-                  key={chip}
-                  onClick={() => setAnswer(q.machine, chip)}
-                  className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    answers[q.machine] === chip
-                      ? 'border-accent bg-accent/15 text-accent'
-                      : 'border-line bg-muted text-fg hover:border-accent'
-                  }`}
-                >
-                  {chip}
-                </button>
-              ))}
+          <fieldset key={q.machine} className="panel-inset p-4">
+            <legend className="px-1 text-sm font-semibold text-fg">
+              <span className="mono text-warn">{q.machine}</span> — {q.question}
+            </legend>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`${q.machine} üçün sürətli cavablar`}>
+              {q.chips.map((chip, idx) => {
+                const selected = answers[q.machine] === chip
+                const recommended = idx === 0
+                return (
+                  <button key={chip} onClick={() => setAnswer(q.machine, chip)}
+                    aria-pressed={selected}
+                    className={`focus-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-all ${
+                      selected
+                        ? 'border-active bg-active/15 text-active'
+                        : recommended
+                          ? 'border-success/40 bg-success/5 text-fg hover:border-success'
+                          : 'border-line bg-surface-3 text-muted hover:border-line-strong hover:text-fg'
+                    }`}>
+                    {selected ? <Check size={13} /> : recommended ? <Star size={12} className="text-success" /> : null}
+                    {chip}
+                    {recommended && !selected && <span className="text-[10px] font-semibold text-success">Tövsiyə</span>}
+                  </button>
+                )
+              })}
             </div>
-            <input
-              value={answers[q.machine] || ''}
-              onChange={(e) => setAnswer(q.machine, e.target.value)}
-              placeholder="və ya öz cavabınızı yazın…"
-              className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-          </div>
+            <div className="relative mt-3">
+              <input value={answers[q.machine] || ''} onChange={(e) => setAnswer(q.machine, e.target.value)}
+                placeholder="və ya öz cavabınızı yazın…" className="ctrl focus-ring w-full pr-10"
+                aria-label={`${q.machine} üçün fərdi cavab`} />
+              <CornerDownLeft size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
+            </div>
+          </fieldset>
         ))}
       </div>
 
-      <button
-        onClick={() => onSubmit(answers)}
-        disabled={!allAnswered || loading}
-        className="mt-4 w-full cursor-pointer rounded-xl bg-warn py-3 font-extrabold text-bg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
-      >
+      <Button variant="warn" onClick={() => onSubmit(answers)} disabled={!allAnswered || loading}
+        icon={loading ? Loader2 : Check} className={`mt-4 w-full ${loading ? '[&_svg]:animate-spin' : ''}`}>
         {loading ? 'Yenidən analiz edilir…' : 'Cavabla və Hesabatı Kilidlə'}
-      </button>
-    </section>
+      </Button>
+    </Panel>
   )
 }

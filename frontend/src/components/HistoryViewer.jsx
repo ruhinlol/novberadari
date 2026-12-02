@@ -1,57 +1,89 @@
-const BADGE = {
-  red: 'bg-danger/15 text-danger border-danger/40',
-  yellow: 'bg-warn/15 text-warn border-warn/40',
-  green: 'bg-accent/15 text-accent border-accent/40',
-}
+import { Database, Layers, AlertCircle, Repeat, Cpu, ArrowRight, Radar } from 'lucide-react'
+import { Panel, SectionHeader, TONE, SEV_TONE } from './ui'
 
-export default function HistoryViewer({ history, highlight }) {
-  if (!history) return null
-  const { metrics, shifts } = history
+function StatTile({ icon: Icon, label, value, tone }) {
+  const t = TONE[tone]
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="mb-4 text-lg font-bold">🗄️ Növbə Yaddaşı</h2>
-
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <Metric label="Keçmiş növbə" value={metrics.total_shifts} />
-        <Metric label="Açıq risk" value={metrics.open_risks} tone="warn" />
-        <Metric label="Təkrarlanan" value={metrics.recurring_alerts} tone="danger" />
-      </div>
-
-      <div className="max-h-[360px] space-y-3 overflow-auto pr-1">
-        {[...shifts].reverse().map((s) => (
-          <div
-            key={s.shift_id}
-            className={`rounded-xl border p-3 ${
-              highlight === s.shift_name ? 'border-accent bg-accent/5 shadow-glow' : 'border-line bg-bg'
-            }`}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-mono text-sm font-bold">{s.shift_name}</span>
-              <span className="text-xs text-mutedfg">{s.date}</span>
-            </div>
-            <p className="mb-2 text-[11px] text-mutedfg">
-              {s.operator_out || '—'} → {s.operator_in || '—'}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {s.items.map((it, i) => (
-                <span key={i} className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${BADGE[it.severity] || 'border-line'}`}>
-                  {it.machine}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="panel-inset p-3 text-center">
+      <Icon size={16} className={`mx-auto mb-1 ${t.text}`} aria-hidden="true" />
+      <div className={`mono text-2xl font-bold leading-none ${t.text}`}>{value}</div>
+      <div className="mt-1 text-[11px] text-muted">{label}</div>
+    </div>
   )
 }
 
-function Metric({ label, value, tone }) {
-  const color = tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-accent'
+export default function HistoryViewer({ history, highlight }) {
+  if (!history) {
+    return (
+      <Panel className="p-6">
+        <SectionHeader icon={Database} title="Növbə Yaddaşı" tone="neutral" />
+        <p className="text-xs text-faint">Yaddaş yüklənir…</p>
+      </Panel>
+    )
+  }
+  const { metrics, shifts } = history
+  const recurring = Object.entries(metrics.recurring_detail || {})
+
   return (
-    <div className="rounded-xl border border-line bg-bg p-3 text-center">
-      <div className={`font-mono text-2xl font-extrabold ${color}`}>{value}</div>
-      <div className="text-[11px] text-mutedfg">{label}</div>
-    </div>
+    <Panel className="p-6 animate-fade-up">
+      <SectionHeader icon={Database} title="Növbə Yaddaşı"
+        subtitle="Keçmiş növbələr cari risk analizini qidalandırır" tone="success" />
+
+      <div className="mb-4 grid grid-cols-3 gap-2.5">
+        <StatTile icon={Layers} label="Keçmiş növbə" value={metrics.total_shifts} tone="active" />
+        <StatTile icon={AlertCircle} label="Açıq risk" value={metrics.open_risks} tone="warn" />
+        <StatTile icon={Repeat} label="Təkrarlanan" value={metrics.recurring_alerts} tone="critical" />
+      </div>
+
+      {/* Recurring-risk indicator — the memory→analysis link */}
+      {recurring.length > 0 && (
+        <div className="mb-4 rounded-xl border border-critical/35 bg-critical/5 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-critical">
+            <Radar size={13} aria-hidden="true" /> Təkrarlanan risk aşkarlandı
+          </p>
+          <div className="space-y-1.5">
+            {recurring.map(([machine, src]) => (
+              <div key={machine} className="flex items-center justify-between gap-2 text-xs">
+                <span className="mono flex items-center gap-1.5 text-fg"><Cpu size={12} className="text-critical" /> {machine}</span>
+                <span className="mono flex items-center gap-1 text-critical">
+                  {src.join(', ')} <ArrowRight size={11} /> {src.length}×
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent shifts */}
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Son növbələr</p>
+      <div className="max-h-[420px] space-y-2.5 overflow-auto pr-1">
+        {[...shifts].reverse().map((s) => {
+          const isNew = highlight === s.shift_name
+          return (
+            <div key={s.shift_id}
+              className={`rounded-xl border p-3 transition-all ${isNew ? 'border-success/50 bg-success/5 shadow-glow-success' : 'border-line bg-surface-2'}`}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="mono text-sm font-bold text-fg">{s.shift_name}</span>
+                <span className="mono text-[11px] text-faint">{s.date}</span>
+              </div>
+              <p className="mb-2 flex items-center gap-1 text-[11px] text-muted">
+                {s.operator_out || '—'} <ArrowRight size={10} /> {s.operator_in || '—'}
+                {isNew && <span className="pill ml-auto border-success/45 bg-success/10 px-1.5 py-0 text-[10px] text-success">Yeni təsdiq</span>}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {s.items.map((it, i) => {
+                  const t = TONE[SEV_TONE[it.severity] || 'neutral']
+                  return (
+                    <span key={i} className={`pill mono px-2 py-0.5 text-[11px] ${t.border} ${t.bg} ${t.text}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} /> {it.machine}
+                    </span>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Panel>
   )
 }

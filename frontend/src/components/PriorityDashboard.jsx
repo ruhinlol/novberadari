@@ -1,101 +1,174 @@
-const SEV = {
-  red: {
-    label: 'Qırmızı Kritik / Eskalasiya',
-    ring: 'border-danger/60 bg-danger/10',
-    chip: 'bg-danger text-white',
-    dot: 'bg-danger',
-  },
-  yellow: {
-    label: 'Sarı Nəzarət',
-    ring: 'border-warn/50 bg-warn/5',
-    chip: 'bg-warn text-bg',
-    dot: 'bg-warn',
-  },
-  green: {
-    label: 'Yaşıl Tamamlandı',
-    ring: 'border-accent/50 bg-accent/5',
-    chip: 'bg-accent text-bg',
-    dot: 'bg-accent',
-  },
+import { useMemo } from 'react'
+import {
+  ShieldAlert, Eye, CheckCircle2, ArrowRightCircle, History, Wrench,
+  Users, Clock, Cpu, AlertTriangle,
+} from 'lucide-react'
+import { Panel, SectionHeader, StatusPill, Dot, TONE, SEV_TONE, STATUS_AZ } from './ui'
+
+const COLUMN = [
+  { sev: 'red', tone: 'critical', title: 'Kritik / Eskalasiya', icon: ShieldAlert },
+  { sev: 'yellow', tone: 'warn', title: 'Nəzarət', icon: Eye },
+  { sev: 'green', tone: 'success', title: 'Tamamlandı', icon: CheckCircle2 },
+]
+
+const ACTION_AZ = {
+  escalation: 'Təcili texniki müdaxilə — daimi həll',
+  temporary: 'Ehtiyat hissə sifarişini təsdiqlə',
+  watch: 'Növbəti növbədə nəzarət et',
+  pending: 'Sifarişin gəlişini izlə',
+  resolved: 'Əlavə tədbir tələb olunmur',
+  permanent: 'Planlı təmirə sal',
+}
+const ROLE_AZ = (status) =>
+  status === 'escalation' || status === 'permanent' ? 'Texniki Xidmət'
+    : status === 'resolved' ? null : 'Növbə Operatoru'
+
+function RiskCard({ card, action }) {
+  const tone = SEV_TONE[card.severity] || 'neutral'
+  const t = TONE[tone]
+  const isCritical = card.status === 'escalation' || card.severity === 'red'
+  const role = ROLE_AZ(card.status)
+  const suggested = action || ACTION_AZ[card.status] || '—'
+  return (
+    <article className={`animate-fade-up rounded-xl border bg-surface-2 p-4 ${t.border} ${isCritical ? t.glow : ''}`}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="mono flex items-center gap-1.5 text-sm font-semibold text-fg">
+          <Cpu size={14} className={t.text} aria-hidden="true" /> {card.machine}
+        </span>
+        {card.status === 'escalation' ? (
+          <span className={`pill ${t.border} ${t.bg} ${t.text} animate-pulse-critical`}>
+            <AlertTriangle size={12} /> Eskalasiya
+          </span>
+        ) : (
+          <StatusPill tone={tone}>{STATUS_AZ[card.status] || card.status}</StatusPill>
+        )}
+      </div>
+
+      <h4 className="font-display text-[15px] font-semibold leading-snug text-fg">{card.title}</h4>
+      <p className="mt-1 text-xs leading-relaxed text-muted">{card.detail}</p>
+
+      <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
+        <ArrowRightCircle size={15} className={`mt-0.5 shrink-0 ${t.text}`} aria-hidden="true" />
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-faint">Tövsiyə olunan addım</p>
+          <p className="text-xs font-medium text-fg">{suggested}</p>
+        </div>
+      </div>
+
+      {(role || card.source_citations?.length > 0) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          {role && (
+            <span className="pill border-line bg-surface-3 text-muted">
+              <Users size={12} /> {role}
+            </span>
+          )}
+          {card.source_citations?.length > 0 && (
+            <span className={`pill ${t.border} ${t.bg} ${t.text}`} title="Keçmiş növbələrdən götürülmüş mənbə">
+              <History size={12} />
+              <span className="mono">Mənbə: {card.source_citations.join(', ')}</span>
+            </span>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function TicketCard({ ticket, createdAt }) {
+  return (
+    <div className="animate-fade-up rounded-xl border border-critical/40 bg-critical/5 p-4 shadow-glow-critical">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-sm font-semibold text-critical">
+          <Wrench size={16} aria-hidden="true" /> Avtomatik Texniki Xidmət Bileti
+        </span>
+        <span className="pill mono border-critical/50 bg-critical/15 text-critical">{ticket.ticket_id}</span>
+      </div>
+
+      <h4 className="font-display text-[15px] font-semibold text-fg">{ticket.title}</h4>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+        <Field label="Avadanlıq"><span className="mono text-fg">{ticket.machine}</span></Field>
+        <Field label="Prioritet">
+          <span className="pill border-critical/50 bg-critical/15 text-critical">
+            <Dot tone="critical" /> {ticket.priority === 'critical' ? 'Kritik' : ticket.priority}
+          </span>
+        </Field>
+        <Field label="Status"><span className="pill border-warn/45 bg-warn/10 text-warn">Açıq</span></Field>
+        <Field label="Yaradılma vaxtı"><span className="mono flex items-center gap-1 text-muted"><Clock size={12} /> {createdAt}</span></Field>
+      </dl>
+
+      <div className="mt-3 border-t border-critical/20 pt-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-faint">Problemin xülasəsi</p>
+        <p className="mt-0.5 text-xs text-muted">{ticket.reason}</p>
+        <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-faint">Təklif olunan tədbir</p>
+        <p className="mt-0.5 text-xs font-medium text-fg">{ticket.recommended_action}</p>
+        {ticket.source_citations?.length > 0 && (
+          <span className="pill mono mt-2 border-critical/40 bg-critical/10 text-critical">
+            <History size={11} /> Mənbə: {ticket.source_citations.join(', ')}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, children }) {
+  return (
+    <div>
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-faint">{label}</dt>
+      <dd className="mt-0.5">{children}</dd>
+    </div>
+  )
 }
 
 export default function PriorityDashboard({ cards, tickets }) {
-  const groups = ['red', 'yellow', 'green']
+  const createdAt = useMemo(() => {
+    const d = new Date()
+    const p = (n) => String(n).padStart(2, '0')
+    return `${p(d.getHours())}:${p(d.getMinutes())} · ${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`
+  }, [tickets])
+
+  const actionFor = (card) => {
+    if (card.status === 'escalation') {
+      const tk = tickets.find((t) => t.machine === card.machine)
+      if (tk) return tk.recommended_action
+    }
+    return null
+  }
+
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 font-bold text-accent">4</span>
-        <h2 className="text-lg font-bold">Prioritet Lövhəsi</h2>
-      </div>
+    <Panel className="p-6 animate-fade-up">
+      <SectionHeader step={4} icon={ShieldAlert} title="Prioritet paneli"
+        subtitle="Risklər səviyyəyə görə — mənbə istinadları və avtomatik bilet" tone="critical" />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {groups.map((sev) => {
-          const list = cards.filter((c) => c.severity === sev)
-          const s = SEV[sev]
+      <div className="grid gap-4 lg:grid-cols-3">
+        {COLUMN.map((col) => {
+          const list = cards.filter((c) => c.severity === col.sev)
+          const t = TONE[col.tone]
           return (
-            <div key={sev} className="flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <span className={`h-3 w-3 rounded-full ${s.dot}`} />
-                <h3 className="text-sm font-bold uppercase tracking-wide">{s.label}</h3>
-                <span className="ml-auto font-mono text-sm text-mutedfg">{list.length}</span>
+            <div key={col.sev} className="flex flex-col gap-3">
+              <div className={`flex items-center gap-2 rounded-lg border ${t.border} ${t.bg} px-3 py-2`}>
+                <col.icon size={15} className={t.text} aria-hidden="true" />
+                <h3 className={`text-sm font-semibold ${t.text}`}>{col.title}</h3>
+                <span className={`mono ml-auto rounded-md border ${t.border} px-1.5 text-xs font-bold ${t.text}`}>{list.length}</span>
               </div>
-
-              {list.length === 0 && (
-                <div className="rounded-xl border border-dashed border-line p-4 text-center text-xs text-mutedfg">
+              {list.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-xs text-faint">
                   Element yoxdur
                 </div>
+              ) : (
+                list.map((c, i) => <RiskCard key={`${c.machine}-${i}`} card={c} action={actionFor(c)} />)
               )}
-
-              {list.map((c, i) => (
-                <article key={i} className={`rounded-xl border p-4 ${s.ring}`}>
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-bold">{c.machine}</span>
-                    {c.status === 'escalation' && (
-                      <span className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${s.chip}`}>
-                        Eskalasiya
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm font-semibold">{c.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-mutedfg">{c.detail}</p>
-                  {c.source_citations?.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      <span className="text-[10px] font-bold uppercase text-danger">Mənbə:</span>
-                      {c.source_citations.map((cit) => (
-                        <span key={cit} className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 font-mono text-[10px] text-danger">
-                          {cit}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </article>
-              ))}
             </div>
           )
         })}
       </div>
 
       {tickets.length > 0 && (
-        <div className="mt-5 rounded-xl border-2 border-danger/50 bg-danger/5 p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold uppercase text-danger">
-            🔧 Avtomatik Texniki Xidmət Bileti
-          </h3>
-          <div className="space-y-3">
-            {tickets.map((t) => (
-              <div key={t.ticket_id} className="rounded-lg border border-line bg-bg p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-danger px-2 py-0.5 font-mono text-xs font-bold text-white">
-                    {t.ticket_id}
-                  </span>
-                  <span className="text-sm font-bold">{t.title}</span>
-                </div>
-                <p className="mt-2 text-xs text-mutedfg">{t.reason}</p>
-                <p className="mt-1 text-xs font-semibold text-fg">→ {t.recommended_action}</p>
-              </div>
-            ))}
-          </div>
+        <div className="mt-5 space-y-3">
+          {tickets.map((t) => <TicketCard key={t.ticket_id} ticket={t} createdAt={createdAt} />)}
         </div>
       )}
-    </section>
+    </Panel>
   )
 }
