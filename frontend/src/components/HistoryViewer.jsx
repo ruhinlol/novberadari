@@ -37,16 +37,16 @@ export default function HistoryViewer({ history, highlight }) {
 
       {/* Recurring-risk indicator — the memory→analysis link */}
       {recurring.length > 0 && (
-        <div className="mb-4 shrink-0 rounded-xl border border-critical/35 bg-critical/5 p-3">
+        <div className="mb-4 shrink-0 rounded-r-lg border-l-4 border-l-red-500 border-y border-r border-white/10 bg-red-950/70 p-3">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-critical">
             <Radar size={13} aria-hidden="true" /> Təkrarlanan risk aşkarlandı
           </p>
           <div className="space-y-1.5">
             {recurring.map(([machine, src]) => (
               <div key={machine} className="flex items-center justify-between gap-2 text-xs">
-                <span className="mono flex items-center gap-1.5 text-fg"><Cpu size={12} className="text-critical" /> {machine}</span>
-                <span className="mono flex items-center gap-1 text-critical">
-                  {src.join(', ')} <ArrowRight size={11} /> {src.length}×
+                <span className="mono flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-white"><Cpu size={12} className="shrink-0 text-red-300" aria-hidden="true" /> {machine}</span>
+                <span className="mono flex shrink-0 items-center gap-1 text-red-200">
+                  {src.join(', ')} <ArrowRight size={11} aria-hidden="true" /> <b className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{src.length}× TƏKRAR</b>
                 </span>
               </div>
             ))}
@@ -72,10 +72,11 @@ export default function HistoryViewer({ history, highlight }) {
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {s.items.map((it, i) => {
+                  const normal = it.severity === 'green'
                   const t = TONE[SEV_TONE[it.severity] || 'neutral']
                   return (
-                    <span key={i} className={`pill mono px-2 py-0.5 text-[11px] ${t.border} ${t.bg} ${t.text}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} /> {it.machine}
+                    <span key={i} className={`pill mono px-2 py-0.5 text-[11px] ${normal ? 'border-white/10 bg-white/[0.03] text-zinc-400' : `${t.border} ${t.bg} ${t.text}`}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${normal ? 'bg-emerald-500/70' : t.dot}`} /> {it.machine}
                     </span>
                   )
                 })}

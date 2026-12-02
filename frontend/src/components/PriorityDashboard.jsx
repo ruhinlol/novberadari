@@ -27,27 +27,33 @@ function RiskCard({ card, action }) {
   const tone = SEV_TONE[card.severity] || 'neutral'
   const t = TONE[tone]
   const isCritical = card.status === 'escalation' || card.severity === 'red'
+  const quiet = card.severity === 'green'
+  const cardStyle = isCritical
+    ? 'rounded-xl border-2 border-red-500/85 bg-red-950/75 p-4 shadow-[0_0_24px_rgba(239,68,68,0.16)]'
+    : card.severity === 'yellow'
+      ? 'rounded-xl border border-amber-500/40 bg-amber-950/30 p-4'
+      : 'rounded-xl border border-white/10 bg-white/[0.02] p-4'
   const role = ROLE_AZ(card.status)
   const suggested = action || ACTION_AZ[card.status] || '—'
   return (
-    <article className={`animate-fade-up rounded-xl border bg-surface-2 p-4 ${t.border} ${isCritical ? t.glow : ''}`}>
+    <article className={`animate-fade-up ${cardStyle}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="mono flex items-center gap-1.5 text-sm font-semibold text-fg">
-          <Cpu size={14} className={t.text} aria-hidden="true" /> {card.machine}
+        <span className={`mono flex items-center gap-1.5 text-sm font-semibold ${quiet ? 'text-zinc-400' : 'text-white'}`}>
+          {quiet ? <CheckCircle2 size={13} className="text-emerald-500/70" aria-hidden="true" /> : <Cpu size={14} className={t.text} aria-hidden="true" />} {card.machine}
         </span>
         {card.status === 'escalation' ? (
-          <span className={`pill ${t.border} ${t.bg} ${t.text} animate-pulse-critical`}>
-            <AlertTriangle size={12} /> Eskalasiya
+          <span className="pill border-red-600 bg-red-600 font-semibold text-white">
+            <AlertTriangle size={12} aria-hidden="true" /> KRİTİK · TƏCİLİ
           </span>
         ) : (
           <StatusPill tone={tone}>{STATUS_AZ[card.status] || card.status}</StatusPill>
         )}
       </div>
 
-      <h4 className="font-display text-[15px] font-semibold leading-snug text-fg">{card.title}</h4>
-      <p className="mt-1 text-xs leading-relaxed text-muted">{card.detail}</p>
+      <h4 className={`font-display text-[15px] font-semibold leading-snug ${quiet ? 'text-zinc-300' : 'text-white'}`}>{card.title}</h4>
+      <p className={`mt-1 text-xs leading-relaxed ${quiet ? 'text-zinc-500' : 'text-muted'}`}>{card.detail}</p>
 
-      <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
+      <div className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 ${isCritical ? 'border-red-400/30 bg-red-900/40' : 'border-line bg-surface-1'}`}>
         <ArrowRightCircle size={15} className={`mt-0.5 shrink-0 ${t.text}`} aria-hidden="true" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-faint">Tövsiyə olunan addım</p>
@@ -78,8 +84,8 @@ function TicketCard({ ticket, createdAt }) {
   const stopHours = Number(ticket.estimated_stop_hours || 0)
   const downtimeRisk = Number(ticket.estimated_downtime_risk_azn || 0)
   return (
-    <div className="animate-fade-up rounded-xl border border-critical/40 bg-critical/5 p-4 shadow-glow-critical">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="animate-fade-up rounded-lg border border-red-500/50 bg-red-950/35 p-3 shadow-[0_0_18px_rgba(239,68,68,0.12)]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-critical">
           <Wrench size={16} aria-hidden="true" /> Avtomatik Texniki Xidmət Bileti
         </span>
@@ -149,12 +155,12 @@ export default function PriorityDashboard({ cards, tickets }) {
       <SectionHeader step={4} icon={ShieldAlert} title="Prioritet paneli"
         subtitle="Risklər səviyyəyə görə — mənbə istinadları və avtomatik bilet" tone="critical" />
 
-      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 lg:grid-cols-3 lg:items-start">
+      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto pr-1 md:grid-cols-12 md:items-start">
         {COLUMN.map((col) => {
           const list = cards.filter((c) => c.severity === col.sev)
           const t = TONE[col.tone]
           return (
-            <div key={col.sev} className="flex flex-col gap-3">
+            <div key={col.sev} className={`flex flex-col gap-3 ${col.sev === 'red' ? 'md:col-span-5' : col.sev === 'yellow' ? 'md:col-span-4' : 'md:col-span-3'}`}>
               <div className={`flex items-center gap-2 rounded-lg border ${t.border} ${t.bg} px-3 py-2`}>
                 <col.icon size={15} className={t.text} aria-hidden="true" />
                 <h3 className={`text-sm font-semibold ${t.text}`}>{col.title}</h3>
@@ -173,7 +179,7 @@ export default function PriorityDashboard({ cards, tickets }) {
       </div>
 
       {tickets.length > 0 && (
-        <div className="mt-4 max-h-[42%] shrink-0 space-y-3 overflow-y-auto">
+        <div className="mt-3 max-h-[34%] shrink-0 space-y-2 overflow-y-auto">
           {tickets.map((t) => <TicketCard key={t.ticket_id} ticket={t} createdAt={createdAt} />)}
         </div>
       )}
