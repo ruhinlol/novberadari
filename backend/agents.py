@@ -62,6 +62,36 @@ def _has(bank: list[str], text_l: str) -> bool:
     return any(k in text_l for k in bank)
 
 
+GENERIC_QUICK_REPLY_CHIPS = [
+    "Hissə sifariş olunub",
+    "Ustaya məlumat verilib",
+    "Müvəqqəti tənzimləmə, hissə lazım deyil",
+]
+
+
+def _quick_reply_chips(machine: str, suggested: list[str] | None = None) -> list[str]:
+    if "kəsici blok" not in machine.casefold():
+        return list(GENERIC_QUICK_REPLY_CHIPS)
+    return suggested or [
+        "Bıçaq dəyişdi, sifariş verildi",
+        "Bıçaq dəyişdi, sifariş yoxdur",
+        "Müvəqqəti tənzimləmə, hissə lazım deyil",
+    ]
+
+
+def _sanitize_questions(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            **question,
+            "chips": _quick_reply_chips(
+                str(question.get("machine", "")),
+                question.get("chips") if isinstance(question.get("chips"), list) else None,
+            ),
+        }
+        for question in questions
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Agent 1 — Təhvil Hazırlayıcı
 # ---------------------------------------------------------------------------
@@ -363,6 +393,7 @@ def audit(items: list[dict[str, Any]], memory: dict[str, Any]) -> dict[str, Any]
                     }
                 )
 
+    questions = _sanitize_questions(questions)
     needs_clarification = len(questions) > 0
     if escalations:
         status = "escalated"
@@ -514,6 +545,7 @@ def audit_gemini(
                 "chips": ["Hissə sifariş edilib", "Sifariş verilməyib", "Usta məsul təyin edildi"],
             })
 
+    questions = _sanitize_questions(questions)
     needs_clarification = bool(questions)
     status = "escalated" if escalations or any(t.get("priority") == "critical" for t in tickets_by_machine.values()) else ("needs_clarification" if needs_clarification else "pass")
     return {
@@ -616,6 +648,15 @@ def run_pipeline(
         effective_mode = "Offline Fallback"
         trace.append(_step(1, "Təhvil Hazırlayıcı", "Şəbəkə əlçatmazdır; offline təhlil aparıldı", "offline-extractor", f"{len(items)} avadanlıq aşkarlandı"))
         trace.append(_step(2, "Readonly Audit & Risk Radarı", "Keçmiş növbə yaddaşı yoxlanıldı", "data/shifts_memory.json", f"{metrics['total_shifts']} keçmiş növbə skan edildi"))
+
+    # Once the operator has submitted clarification answers, continue directly
+    # to the structured output/action stage instead of reopening the gate.
+    if clarifications:
+        result["needs_clarification"] = False
+        result["questions"] = []
+        if result["audit_status"] == "needs_clarification":
+            has_critical_ticket = any(ticket.get("priority") == "critical" for ticket in result["tickets"])
+            result["audit_status"] = "escalated" if result["escalations"] or has_critical_ticket else "pass"
 
     for escalation in result["escalations"]:
         trace.append(_step(len(trace) + 1, "Yalnız-Oxu Audit & Risk Radarı", f"Açıq və təkrarlanan risk: {escalation['machine']}", "recurrence-check", f"Mənbə: {', '.join(escalation['citations'])}"))

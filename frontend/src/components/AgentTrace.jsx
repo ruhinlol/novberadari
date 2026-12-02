@@ -5,7 +5,6 @@ import {
 import { Panel, SectionHeader, StatusPill, Dot } from './ui'
 
 const AGENT1 = 'Təhvil Hazırlayıcı'
-const AGENT2_RAW = 'Readonly Audit & Risk Radarı'
 const AGENT2 = 'Audit və Risk Radarı'
 
 const TOOL_ICON = {
@@ -95,7 +94,7 @@ export default function AgentTrace({ trace, mode, loading }) {
       {done && (
         <ol className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
           {steps.map((s) => {
-            const a2 = s.agent === AGENT2_RAW
+            const a2 = s.agent?.includes('Audit') || s.agent?.includes('Risk Radarı')
             const tone = a2 ? 'success' : 'active'
             const Icon = toolIcon(s.tool)
             return (

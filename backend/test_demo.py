@@ -172,6 +172,7 @@ class DemoEndToEndTests(unittest.TestCase):
             clarifications={"Kəsici Blok-01": "Bıçaq dəyişdi, sifariş verildi"},
         )
         self.assertFalse(result["needs_clarification"])
+        self.assertEqual(result["clarifying_questions"], [])
         self.assertEqual(result["audit_status"], "escalated")
         doc = result["handover_document_md"]
         for fragment in ("Vəziyyət xülasəsi", "Ekstruder-02", "Kəsici Blok-01", "Kompressor-03", "Təsdiq", "MT-EKS02"):
@@ -208,6 +209,20 @@ class DemoEndToEndTests(unittest.TestCase):
         self.assertEqual(by_machine["Kompressor-03"]["severity"], "red")
         self.assertIn("6.2 bar", by_machine["Kompressor-03"]["detail"])
         self.assertEqual(by_machine["Su nasosu"]["severity"], "yellow")
+        pump_question = next(q for q in result["clarifying_questions"] if q["machine"] == "Su nasosu")
+        self.assertEqual(pump_question["chips"], [
+            "Hissə sifariş olunub",
+            "Ustaya məlumat verilib",
+            "Müvəqqəti tənzimləmə, hissə lazım deyil",
+        ])
+
+        clarified = self.analyze({
+            "raw_note": note,
+            "operator_name": "Test operator",
+            "shift_name": "Növbə #104",
+        }, clarifications={"Su nasosu": "Ustaya məlumat verilib"})
+        self.assertFalse(clarified["needs_clarification"])
+        self.assertEqual(clarified["clarifying_questions"], [])
 
     def test_confirm_appends_104_then_restores_seed(self) -> None:
         result = self.analyze(self.preset, clarifications={"Kəsici Blok-01": "Bıçaq dəyişdi, sifariş verildi"})

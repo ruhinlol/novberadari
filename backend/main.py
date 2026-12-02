@@ -1,6 +1,7 @@
 """NövbəRadarı — FastAPI app (CORS enabled, port 5050)."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import FastAPI
@@ -84,7 +85,7 @@ def confirm(req: ConfirmRequest) -> dict[str, Any]:
     shift = {
         "shift_id": next_id,
         "shift_name": req.shift_name or f"Növbə #{next_id}",
-        "date": memory.get("updated_at", ""),
+        "date": date.today().isoformat(),
         "operator_out": req.operator_out,
         "operator_in": req.operator_name,
         "items": items,
