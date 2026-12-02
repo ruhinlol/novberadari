@@ -43,10 +43,14 @@ export default function HistoryViewer({ history, highlight }) {
           </p>
           <div className="space-y-1.5">
             {recurring.map(([machine, src]) => (
-              <div key={machine} className="flex items-center justify-between gap-2 text-xs">
-                <span className="mono flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-white"><Cpu size={12} className="shrink-0 text-red-300" aria-hidden="true" /> {machine}</span>
-                <span className="mono flex shrink-0 items-center gap-1 text-red-200">
-                  {src.join(', ')} <ArrowRight size={11} aria-hidden="true" /> <b className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{src.length}× TƏKRAR</b>
+              <div key={machine} className="flex min-w-0 flex-col gap-1.5 text-xs">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="mono flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-white"><Cpu size={12} className="shrink-0 text-red-300" aria-hidden="true" /> {machine}</span>
+                  <b className="mono shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{src.length}× TƏKRAR</b>
+                </div>
+                <span className="mono flex min-w-0 flex-wrap items-center gap-x-1 text-[11px] leading-relaxed text-red-200">
+                  {src.map((citation, index) => <span key={citation} className="whitespace-nowrap">{citation}{index < src.length - 1 ? ',' : ''}</span>)}
+                  <ArrowRight size={11} aria-hidden="true" />
                 </span>
               </div>
             ))}
