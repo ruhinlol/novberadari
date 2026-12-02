@@ -63,9 +63,9 @@ function RiskCard({ card, action }) {
             </span>
           )}
           {card.source_citations?.length > 0 && (
-            <span className={`pill ${t.border} ${t.bg} ${t.text}`} title="Keçmiş növbələrdən götürülmüş mənbə">
-              <History size={12} />
-              <span className="mono">Mənbə: {card.source_citations.join(', ')}</span>
+            <span className={`pill max-w-full ${t.border} ${t.bg} ${t.text}`} title="Mənbə qeydi və ya keçmiş növbə istinadı">
+              <History size={12} className="shrink-0" />
+              <span className="mono break-words">Mənbə: {card.source_citations.join(' · ')}</span>
             </span>
           )}
         </div>

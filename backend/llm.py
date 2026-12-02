@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Optional
@@ -76,41 +77,53 @@ def gemini_json(
             "candidateCount": 1,
         },
     }
-    request = urllib.request.Request(
-        GEMINI_URL,
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": key,
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=35) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        # API error payloads contain provider diagnostics, but never echo the
-        # authorization header. Redact defensively before writing the reason.
-        raw = exc.read().decode("utf-8", errors="replace")
+    body_bytes = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    payload: dict[str, Any] | None = None
+    for attempt in range(2):
+        request = urllib.request.Request(
+            GEMINI_URL,
+            data=body_bytes,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+            },
+            method="POST",
+        )
         try:
-            data = json.loads(raw)
-            message = data.get("error", {}).get("message", "").strip()
-            status = data.get("error", {}).get("status", "").strip()
-        except (ValueError, AttributeError):
-            message, status = "", ""
-        reason = "; ".join(part for part in (status, message) if part)
-        reason = (reason or "Gemini returned an HTTP error").replace(key, "[REDACTED]")
-        logger.error("Gemini structured request failed (HTTP %s): %s", exc.code, reason)
-        if exc.code in (408, 429, 500, 502, 503, 504):
-            raise GeminiNetworkError(f"HTTP {exc.code}: {reason}") from None
-        raise GeminiRequestError(f"HTTP {exc.code}: {reason}") from None
-    except (TimeoutError, OSError, urllib.error.URLError) as exc:
-        reason = str(getattr(exc, "reason", exc)).replace(key, "[REDACTED]")
-        logger.error("Gemini structured request unavailable: %s", reason)
-        raise GeminiNetworkError(reason) from None
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
-        logger.error("Gemini returned an invalid response envelope (%s)", type(exc).__name__)
-        raise GeminiRequestError(f"Invalid Gemini response envelope: {type(exc).__name__}") from None
+            with urllib.request.urlopen(request, timeout=35) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            # API error payloads contain provider diagnostics, but never echo the
+            # authorization header. Redact defensively before writing the reason.
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                data = json.loads(raw)
+                message = data.get("error", {}).get("message", "").strip()
+                status = data.get("error", {}).get("status", "").strip()
+            except (ValueError, AttributeError):
+                message, status = "", ""
+            reason = "; ".join(part for part in (status, message) if part)
+            reason = (reason or "Gemini returned an HTTP error").replace(key, "[REDACTED]")
+            logger.error("Gemini structured request failed (HTTP %s): %s", exc.code, reason)
+            if exc.code in (408, 429, 500, 502, 503, 504):
+                if attempt == 0:
+                    time.sleep(0.6)
+                    continue
+                raise GeminiNetworkError(f"HTTP {exc.code}: {reason}") from None
+            raise GeminiRequestError(f"HTTP {exc.code}: {reason}") from None
+        except (TimeoutError, OSError, urllib.error.URLError) as exc:
+            reason = str(getattr(exc, "reason", exc)).replace(key, "[REDACTED]")
+            logger.error("Gemini structured request unavailable: %s", reason)
+            if attempt == 0:
+                time.sleep(0.6)
+                continue
+            raise GeminiNetworkError(reason) from None
+        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            logger.error("Gemini returned an invalid response envelope (%s)", type(exc).__name__)
+            raise GeminiRequestError(f"Invalid Gemini response envelope: {type(exc).__name__}") from None
+
+    assert payload is not None
 
     try:
         candidates = payload["candidates"]

@@ -8,14 +8,33 @@ const AGENT1 = 'Təhvil Hazırlayıcı'
 const AGENT2 = 'Audit və Risk Radarı'
 
 const TOOL_ICON = {
-  raw_note: FileText, extractor: ListTree, 'data/shifts_memory.json': Database,
-  'recurrence-check': Radar, maintenance_ticket: Wrench, completeness: ClipboardCheck,
+  raw_note: FileText,
+  extractor: ListTree,
+  'offline-extractor': ListTree,
+  'Gemini JSON · gemini-2.5-flash': Sparkles,
+  'data/shifts_memory.json': Database,
+  'Gemini JSON · tam növbə yaddaşı': Database,
+  'recurrence-check': Radar,
+  maintenance_ticket: Wrench,
+  completeness: ClipboardCheck,
 }
 // Azerbaijani labels for the technical trace tools.
 const TOOL_AZ = {
-  raw_note: 'xam_qeyd', extractor: 'çıxarış', 'data/shifts_memory.json': 'yaddaş_faylı',
-  'recurrence-check': 'təkrarlanma_yoxlaması', maintenance_ticket: 'texniki_bilet', completeness: 'tamlıq_yoxlaması',
+  raw_note: 'xam_qeyd',
+  extractor: 'çıxarış',
+  'offline-extractor': 'offline_çıxarış',
+  'Gemini JSON · gemini-2.5-flash': 'gemini_çıxarış',
+  'data/shifts_memory.json': 'yaddaş_faylı',
+  'Gemini JSON · tam növbə yaddaşı': 'gemini_yaddaş_auditi',
+  'recurrence-check': 'təkrarlanma_yoxlaması',
+  maintenance_ticket: 'texniki_bilet',
+  completeness: 'tamlıq_yoxlaması',
 }
+const MEMORY_TOOLS = new Set([
+  'data/shifts_memory.json',
+  'Gemini JSON · tam növbə yaddaşı',
+  'recurrence-check',
+])
 const toolIcon = (tool) => TOOL_ICON[tool] || Sparkles
 const toolAz = (tool) => TOOL_AZ[tool] || tool
 
@@ -56,7 +75,7 @@ export default function AgentTrace({ trace, mode, loading }) {
   const steps = trace || []
   const done = steps.length > 0 && !loading
   const tools = [...new Set(steps.map((s) => s.tool))]
-  const memoryReads = steps.filter((s) => s.tool === 'data/shifts_memory.json' || s.tool === 'recurrence-check').length
+  const memoryReads = steps.filter((s) => MEMORY_TOOLS.has(s.tool)).length
   const isLive = (mode || '').startsWith('Live')
 
   return (

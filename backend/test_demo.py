@@ -6,6 +6,7 @@ running so a confirmed test shift never remains in the demo data.
 """
 from __future__ import annotations
 
+from datetime import date
 import json
 import socket
 import subprocess
@@ -49,7 +50,7 @@ class ApiClient:
             headers={"Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with urllib.request.urlopen(request, timeout=30) as response:
                 return ApiResponse(response.status, response.read())
         except urllib.error.HTTPError as error:
             return ApiResponse(error.code, error.read())
@@ -236,11 +237,34 @@ class DemoEndToEndTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["total_shifts"], 4)
-        self.assertEqual(json.loads((self.temp_dir / "shifts_memory.json").read_text(encoding="utf-8"))["shifts"][-1]["shift_id"], 104)
+        saved_shift = json.loads((self.temp_dir / "shifts_memory.json").read_text(encoding="utf-8"))["shifts"][-1]
+        self.assertEqual(saved_shift["shift_id"], 104)
+        self.assertEqual(saved_shift["date"], date.today().isoformat())
+        self.assertTrue(all(card.get("source_citations") for card in result["priority_cards"]))
         self.assertIn("Növbə #104", (self.temp_dir / "shifts_memory.md").read_text(encoding="utf-8"))
         self.restore_clean_memory()
         self.assertEqual([s["shift_id"] for s in json.loads((self.temp_dir / "shifts_memory.json").read_text(encoding="utf-8"))["shifts"]], [101, 102, 103])
         self.assertEqual((self.temp_dir / "shifts_memory.md").read_text(encoding="utf-8"), _render_md(self.seed))
+
+    def test_gemini_request_error_falls_back_to_offline(self) -> None:
+        import os
+        from unittest.mock import patch
+        import agents
+        import llm
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "dummy-key"}),
+            patch.object(agents, "gemini_json", side_effect=llm.GeminiRequestError("HTTP 400: bad schema")),
+        ):
+            result = agents.run_pipeline(
+                self.preset["raw_note"],
+                self.preset["operator_name"],
+                self.preset["shift_name"],
+                None,
+            )
+        self.assertEqual(result["mode"], "Offline Fallback")
+        self.assertEqual(result["audit_status"], "escalated")
+        self.assertTrue(any(c["machine"] == "Ekstruder-02" and c["status"] == "escalation" for c in result["priority_cards"]))
 
 
 if __name__ == "__main__":
