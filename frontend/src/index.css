@@ -2,8 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===== Theme tokens (RGB channels) — Dark is the default ===== */
 :root {
+  --c-bg: 5 8 15;
+  --c-surface-1: 11 16 25;
+  --c-surface-2: 17 24 38;
+  --c-surface-3: 23 33 51;
+  --c-line: 28 37 52;
+  --c-line-strong: 43 58 79;
+  --c-fg: 242 245 250;
+  --c-muted: 151 164 184;
+  --c-faint: 95 110 132;
+  --c-critical: 251 77 97;
+  --c-warn: 246 181 60;
+  --c-success: 54 211 153;
+  --c-active: 72 185 240;
+
   color-scheme: dark;
+  --body-bg:
+    radial-gradient(1200px 600px at 78% -8%, rgba(72, 185, 240, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(54, 211, 153, 0.04), transparent 55%),
+    rgb(5 8 15);
+  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --shadow-raised: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 2px 8px rgba(0, 0, 0, 0.4);
+  --scroll-thumb: 36 50 70;
+  --scroll-thumb-hover: 49 67 92;
+}
+
+/* ===== Light mode — high-contrast industrial (>=4.5:1 for bright projectors) ===== */
+:root.light {
+  --c-bg: 241 245 249;        /* #F1F5F9 cool-slate canvas */
+  --c-surface-1: 255 255 255; /* pure white elevated cards */
+  --c-surface-2: 248 250 252; /* #F8FAFC raised controls */
+  --c-surface-3: 241 245 249; /* #F1F5F9 hover */
+  --c-line: 226 232 240;      /* #E2E8F0 crisp slate border */
+  --c-line-strong: 203 213 225; /* #CBD5E1 */
+  --c-fg: 15 23 42;           /* #0F172A deep slate ink */
+  --c-muted: 51 65 85;        /* #334155 */
+  --c-faint: 100 116 139;     /* #64748B */
+  --c-critical: 220 38 38;    /* #DC2626 — 4.9:1 on white */
+  --c-warn: 180 83 9;         /* #B45309 — 5.9:1 on white */
+  --c-success: 4 120 87;      /* #047857 — 4.9:1 on white */
+  --c-active: 3 105 161;      /* #0369A1 — 5.9:1 on white */
+
+  color-scheme: light;
+  --body-bg:
+    radial-gradient(1200px 600px at 80% -10%, rgba(3, 105, 161, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(4, 120, 87, 0.05), transparent 55%),
+    rgb(241 245 249);
+  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.06), 0 10px 26px -14px rgba(15, 23, 42, 0.22);
+  --shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --scroll-thumb: 203 213 225;
+  --scroll-thumb-hover: 148 163 184;
 }
 
 html,
@@ -14,11 +64,8 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1200px 600px at 78% -8%, rgba(72, 185, 240, 0.06), transparent 60%),
-    radial-gradient(900px 500px at 0% 0%, rgba(54, 211, 153, 0.04), transparent 55%),
-    #05080f;
-  color: #f2f5fa;
+  background: var(--body-bg);
+  color: rgb(var(--c-fg));
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -26,7 +73,8 @@ body {
 
 @layer components {
   .panel {
-    @apply rounded-2xl border border-line bg-surface-1 shadow-panel;
+    @apply rounded-2xl border border-line bg-surface-1;
+    box-shadow: var(--shadow-panel);
   }
   .panel-inset {
     @apply rounded-xl border border-line bg-surface-2;
@@ -48,7 +96,7 @@ body {
   }
 }
 
-/* Tidy control-room scrollbars */
+/* Theme-aware scrollbars */
 *::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -57,13 +105,13 @@ body {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: #243246;
+  background: rgb(var(--scroll-thumb));
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: #31435c;
+  background: rgb(var(--scroll-thumb-hover));
   background-clip: padding-box;
 }
 
