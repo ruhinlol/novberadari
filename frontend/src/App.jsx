@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Radar, PenLine, ShieldQuestion, ShieldCheck, Radio, RefreshCw, Factory,
   CircleDot, Check, Loader2, UserCheck, AlertCircle, ArrowRight, ArrowLeft,
-  RotateCcw, ScrollText,
+  RotateCcw, ScrollText, Sun, Moon,
 } from 'lucide-react'
 import * as api from './api'
 import InputPanel from './components/InputPanel'
@@ -41,6 +41,13 @@ export default function App() {
   const [actOpen, setActOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [showLanding, setShowLanding] = useState(true)
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('nr-theme') || 'light' } catch { return 'light' }
+  })
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    try { localStorage.setItem('nr-theme', theme) } catch { /* ignore */ }
+  }, [theme])
 
   const stamp = () => {
     const d = new Date()
@@ -182,6 +189,11 @@ export default function App() {
             ) : (
               <span className="pill border-critical/45 bg-critical/10 text-critical"><AlertCircle size={13} /> Əlaqə yoxdur</span>
             )}
+            <button onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              title={theme === 'dark' ? 'İşıqlı rejim' : 'Tünd rejim'} aria-label="Rejimi dəyiş"
+              className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted transition-all hover:border-active/50 hover:text-active">
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
             <button onClick={handleReset} disabled={resetting}
               title="Demoyu təmiz 3 növbəyə (#101–#103) sıfırla"
               className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted transition-all hover:border-critical/50 hover:text-critical disabled:opacity-50">

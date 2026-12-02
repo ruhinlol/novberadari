@@ -2,8 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Theme tokens (RGB channels) — Dark is the default ===== */
+/* ===== Theme tokens (RGB channels) — LIGHT is the default; :root.dark flips to dark ===== */
 :root {
+  --c-bg: 236 241 249;
+  --c-surface-1: 255 255 255;
+  --c-surface-2: 244 247 252;
+  --c-surface-3: 232 238 247;
+  --c-line: 210 219 232;
+  --c-line-strong: 182 196 214;
+  --c-fg: 15 23 42;
+  --c-muted: 71 85 105;
+  --c-faint: 139 151 171;
+  --c-critical: 220 38 38;
+  --c-warn: 180 83 9;
+  --c-success: 5 150 105;
+  --c-active: 2 132 199;
+  --c-header: 255 255 255;
+  --c-input-border: 203 213 225;
+
+  color-scheme: light;
+  --body-bg:
+    radial-gradient(900px 540px at 82% -12%, rgba(56, 189, 248, 0.22), transparent 60%),
+    radial-gradient(760px 480px at -6% 2%, rgba(16, 185, 129, 0.15), transparent 58%),
+    radial-gradient(720px 560px at 46% 118%, rgba(129, 140, 248, 0.16), transparent 60%),
+    rgb(236 241 249);
+  --panel-bg: 255 255 255;
+  --panel-op: 0.7;
+  --inset-op: 0.72;
+  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.65) inset, 0 28px 54px -26px rgba(15, 23, 42, 0.24), 0 8px 22px -14px rgba(15, 23, 42, 0.12);
+  --shadow-raised: 0 1px 0 0 rgba(255, 255, 255, 0.6) inset, 0 10px 22px -14px rgba(15, 23, 42, 0.2);
+  --scroll-thumb: 203 213 225;
+  --scroll-thumb-hover: 148 163 184;
+}
+
+:root.dark {
   --c-bg: 5 8 15;
   --c-surface-1: 11 16 25;
   --c-surface-2: 17 24 38;
@@ -17,16 +49,19 @@
   --c-warn: 246 181 60;
   --c-success: 54 211 153;
   --c-active: 72 185 240;
-  /* Distinct surfaces: header matches canvas in dark; inputs match --c-line in dark */
-  --c-header: 5 8 15;
+  --c-header: 11 16 25;
   --c-input-border: 28 37 52;
 
   color-scheme: dark;
   --body-bg:
-    radial-gradient(1200px 600px at 78% -8%, rgba(72, 185, 240, 0.06), transparent 60%),
-    radial-gradient(900px 500px at 0% 0%, rgba(54, 211, 153, 0.04), transparent 55%),
+    radial-gradient(1200px 600px at 78% -8%, rgba(72, 185, 240, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(54, 211, 153, 0.05), transparent 55%),
+    radial-gradient(1000px 700px at 50% 120%, rgba(72, 185, 240, 0.04), transparent 60%),
     rgb(5 8 15);
-  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --panel-bg: 13 19 30;
+  --panel-op: 0.64;
+  --inset-op: 0.55;
+  --shadow-panel: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 22px 48px -22px rgba(0, 0, 0, 0.78);
   --shadow-raised: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 2px 8px rgba(0, 0, 0, 0.4);
   --scroll-thumb: 36 50 70;
   --scroll-thumb-hover: 49 67 92;
@@ -41,19 +76,28 @@ body,
 body {
   margin: 0;
   background: var(--body-bg);
+  background-attachment: fixed;
   color: rgb(var(--c-fg));
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background 0.5s ease, color 0.4s ease;
 }
 
 @layer components {
+  /* Frosted glass panel (spatial-glass design language) */
   .panel {
-    @apply rounded-2xl border border-line bg-surface-1;
+    @apply rounded-2xl border border-line;
+    background: rgb(var(--panel-bg) / var(--panel-op));
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
     box-shadow: var(--shadow-panel);
   }
   .panel-inset {
-    @apply rounded-xl border border-line bg-surface-2;
+    @apply rounded-xl border border-line;
+    background: rgb(var(--c-surface-2) / var(--inset-op));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   .hair {
     @apply border-line;
@@ -68,10 +112,13 @@ body {
     @apply outline-none ring-offset-2 ring-offset-bg focus-visible:ring-2 focus-visible:ring-active;
   }
   .app-header {
-    background-color: rgb(var(--c-header) / 0.85);
+    background-color: rgb(var(--c-header) / 0.72);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
   }
   .ctrl {
-    @apply rounded-lg border bg-surface-2 px-3.5 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors focus:border-active;
+    @apply rounded-lg border px-3.5 py-2.5 text-sm text-fg placeholder:text-faint outline-none transition-colors focus:border-active;
+    background: rgb(var(--c-surface-2) / 0.85);
     border-color: rgb(var(--c-input-border));
   }
 }

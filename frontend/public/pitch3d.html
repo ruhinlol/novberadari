@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="NövbəRadarı — 3D keynote (Three.js). Sənaye 4.0 Hakatonu 2026." />
+    <title>NövbəRadarı — 3D Keynote</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: 5 8 15; --fg: 242 245 250; --muted: 151 164 184; --faint: 95 110 132;
+        --critical: 239 68 68; --warn: 246 181 60; --success: 54 211 153; --active: 72 185 240;
+        --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
+        --font-sans: Inter, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; width: 100%; overflow: hidden; background: #05080f; }
+      body { font-family: var(--font-sans); color: rgb(var(--fg)); -webkit-font-smoothing: antialiased; cursor: grab; }
+      body:active { cursor: grabbing; }
+      #scene { position: fixed; inset: 0; z-index: 0; display: block; }
+      #grain { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse 120% 85% at 50% 42%, transparent 54%, rgba(0,0,0,0.6) 100%); mix-blend-mode: multiply; }
+
+      #overlay { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+      .slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 7vh 8vw; opacity: 0; visibility: hidden; transition: opacity 0.7s ease; }
+      .slide.active { opacity: 1; visibility: visible; }
+      .slide.center { align-items: center; text-align: center; }
+      .slide .inner { max-width: 1180px; pointer-events: none; }
+      .slide.center .inner { max-width: 1000px; }
+      .r { opacity: 0; transform: translateY(26px) rotateX(8deg); transform-origin: center bottom; }
+      .slide.active .r { opacity: 1; transform: none; transition: opacity 0.7s ease, transform 0.9s cubic-bezier(0.16,0.8,0.24,1); transition-delay: calc(var(--i,0)*90ms + 180ms); }
+
+      .eyebrow { font-family: var(--font-mono); font-size: clamp(11px,1.05vw,15px); font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: rgb(var(--active)); display: inline-flex; align-items: center; gap: 14px; text-shadow: 0 0 20px rgb(var(--active)/0.5); }
+      .eyebrow .bar { width: 38px; height: 2px; background: rgb(var(--active)); border-radius: 2px; box-shadow: 0 0 12px rgb(var(--active)); }
+      .kicker { font-family: var(--font-mono); font-size: clamp(11px,1vw,14px); font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: rgb(var(--faint)); }
+      .title { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; text-shadow: 0 2px 40px rgba(0,0,0,0.9), 0 0 90px rgba(0,0,0,0.75); }
+      .lead { color: rgb(var(--muted)); text-shadow: 0 2px 24px rgba(0,0,0,0.95); }
+      .mono { font-family: var(--font-mono); }
+      .cy { color: rgb(var(--active)); } .em { color: rgb(var(--success)); } .am { color: rgb(var(--warn)); } .rd { color: rgb(var(--critical)); }
+      .chip { display: inline-flex; align-items: center; gap: 9px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 999px; padding: 8px 16px; font-size: clamp(12px,1vw,14px); font-weight: 600; background: rgb(10 15 26 / 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+      .chip.cyb { border-color: rgb(var(--active)/0.5); color: rgb(var(--active)); background: rgb(var(--active)/0.08); }
+      .chip.emb { border-color: rgb(var(--success)/0.5); color: rgb(var(--success)); background: rgb(var(--success)/0.08); }
+      .chip.amb { border-color: rgb(var(--warn)/0.5); color: rgb(var(--warn)); background: rgb(var(--warn)/0.08); }
+      .chip.rdb { border-color: rgb(var(--critical)/0.5); color: rgb(var(--critical)); background: rgb(var(--critical)/0.08); }
+      .glasscard { border: 1px solid rgb(255 255 255 / 0.1); border-radius: 18px; background: rgb(8 12 20 / 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 24px 60px -24px rgba(0,0,0,0.85); }
+      a.btn3d { pointer-events: auto; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; background: rgb(var(--active)); color: #05080f; font-weight: 700; border-radius: 14px; padding: 14px 26px; font-size: clamp(14px,1.1vw,17px); box-shadow: 0 0 0 1px rgb(var(--active)/0.4), 0 0 40px -6px rgb(var(--active)/0.7); transition: transform 0.15s ease, filter 0.15s ease; }
+      a.btn3d:hover { filter: brightness(1.1); transform: translateY(-2px); }
+      .chrome { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: 64px; padding: 0 8vw; display: flex; align-items: center; gap: 24px; pointer-events: none; }
+      .chrome > * { pointer-events: auto; }
+      .brandchip { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0.14em; color: rgb(var(--muted)); text-shadow: 0 1px 10px #000; }
+      .brandchip .dot { width: 9px; height: 9px; border-radius: 999px; background: rgb(var(--success)); box-shadow: 0 0 12px 2px rgb(var(--success)/0.8); animation: breathe 2.2s ease-in-out infinite; }
+      @keyframes breathe { 0%,100%{opacity:1} 50%{opacity:.4} }
+      .ptrack { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+      .pfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, rgb(var(--success)), rgb(var(--active))); box-shadow: 0 0 16px rgb(var(--active)/0.7); transition: width 0.7s cubic-bezier(0.16,0.8,0.24,1); }
+      .counter { font-family: var(--font-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-shadow: 0 1px 10px #000; }
+      .counter .cur { color: rgb(var(--fg)); } .counter .tot { color: rgb(var(--faint)); }
+      .navbtns { display: flex; gap: 10px; }
+      .navbtn { width: 40px; height: 40px; border-radius: 11px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(12 18 28 / 0.6); backdrop-filter: blur(8px); color: rgb(var(--muted)); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s ease; }
+      .navbtn:hover { border-color: rgb(255 255 255 / 0.28); color: rgb(var(--fg)); transform: translateY(-1px); }
+      .navbtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .hint { position: fixed; right: 8vw; top: 6vh; z-index: 30; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: rgb(var(--faint)); display: flex; align-items: center; gap: 9px; opacity: 0.85; transition: opacity 0.5s ease; text-shadow: 0 1px 8px #000; }
+      .hint .key { border: 1px solid rgb(255 255 255 / 0.14); border-radius: 6px; padding: 2px 8px; color: rgb(var(--muted)); background: rgb(12 18 28 / 0.5); }
+      body.touched .hint { opacity: 0; }
+      #loader { position: fixed; inset: 0; z-index: 50; background: #05080f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; transition: opacity 0.8s ease; }
+      #loader.hide { opacity: 0; pointer-events: none; }
+      .loadring { width: 68px; height: 68px; border-radius: 999px; border: 2px solid rgb(255 255 255 / 0.08); border-top-color: rgb(var(--active)); animation: spin 0.9s linear infinite; box-shadow: 0 0 40px rgb(var(--active)/0.3); }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .loadtxt { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: 0.02em; }
+      .loadsub { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2em; color: rgb(var(--faint)); text-transform: uppercase; }
+      #nowebgl { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; text-align: center; padding: 10vw; font-family: var(--font-display); font-size: 20px; color: rgb(var(--muted)); }
+      /* ===== Animated product-demo scenarios ===== */
+      .dconsole { border: 1px solid rgb(255 255 255 / 0.12); border-radius: 16px; background: rgb(8 12 20 / 0.74); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 30px 70px -28px rgba(0,0,0,0.85); overflow: hidden; position: relative; }
+      .dhead { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid rgb(255 255 255 / 0.08); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; color: rgb(var(--muted)); }
+      .ddot { width: 9px; height: 9px; border-radius: 999px; background: rgb(var(--success)); box-shadow: 0 0 10px rgb(var(--success)); }
+      .dbody { padding: 16px 18px; }
+      .dbtn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgb(var(--active)/0.5); background: rgb(var(--active)/0.12); color: rgb(var(--active)); border-radius: 10px; padding: 9px 14px; font-weight: 600; font-size: 14px; transition: transform 0.15s ease, background 0.2s ease; }
+      .dbtn.press { transform: scale(0.94); background: rgb(var(--active)/0.26); }
+      .wave { display: flex; align-items: center; gap: 4px; height: 24px; margin-top: 12px; opacity: 0; transition: opacity 0.3s; }
+      .wave.on { opacity: 1; }
+      .wave i { width: 4px; background: rgb(var(--active)/0.85); border-radius: 2px; height: 30%; animation: wv 0.9s ease-in-out infinite; }
+      @keyframes wv { 0%,100%{transform:scaleY(0.3)} 50%{transform:scaleY(1)} }
+      .dnote { margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgb(var(--fg)); min-height: 3em; }
+      .caret { display: inline-block; width: 8px; height: 1.02em; background: rgb(var(--active)); vertical-align: -2px; margin-left: 1px; animation: bl 1s step-end infinite; }
+      @keyframes bl { 50% { opacity: 0; } }
+      .dstatus { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; color: rgb(var(--active)); display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.3s; }
+      .dstatus.on { opacity: 1; }
+      .dstep { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 10px; background: rgb(255 255 255 / 0.02); opacity: 0; transform: translateX(14px); transition: all 0.45s cubic-bezier(.16,.8,.24,1); }
+      .dstep.on { opacity: 1; transform: none; }
+      .dstep .k { font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; flex: 0 0 auto; }
+      .dact { margin-top: 12px; border: 2px solid rgb(var(--critical)/0.7); border-radius: 12px; background: rgba(40,8,8,0.55); padding: 13px 14px; opacity: 0; transform: translateY(16px) scale(0.98); transition: all 0.55s cubic-bezier(.16,.8,.24,1); }
+      .dact.on { opacity: 1; transform: none; }
+      .spin { width: 13px; height: 13px; border: 2px solid rgb(var(--active)/0.25); border-top-color: rgb(var(--active)); border-radius: 999px; animation: spin 0.7s linear infinite; }
+      .dcursor { position: absolute; width: 22px; height: 22px; z-index: 6; left: 40px; top: 60px; transition: left 0.85s cubic-bezier(.5,0,.3,1), top 0.85s cubic-bezier(.5,0,.3,1); pointer-events: none; }
+      .dcursor .ring { position: absolute; inset: -6px; border-radius: 999px; border: 2px solid rgb(var(--active)); opacity: 0; }
+      .dcursor.click .ring { animation: ringpulse 0.5s ease-out; }
+      @keyframes ringpulse { 0% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(2.2); opacity: 0; } }
+      .countup { font-variant-numeric: tabular-nums; }
+      .chat1 { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
+      .bub { align-self: flex-start; max-width: 85%; font-size: 13px; line-height: 1.4; border: 1px solid rgb(var(--critical)/0.3); background: rgb(var(--critical)/0.08); color: rgb(var(--fg)); border-radius: 12px 12px 12px 3px; padding: 7px 11px; opacity: 0; transform: translateY(8px); transition: all 0.4s ease; }
+      .bub.on { opacity: 1; transform: none; }
+      .bub .who { font-family: var(--font-mono); font-size: 10px; color: rgb(var(--faint)); display: block; margin-bottom: 2px; }
+      .lost { align-self: center; margin-top: 4px; font-family: var(--font-mono); font-weight: 700; font-size: 13px; letter-spacing: 0.1em; color: rgb(var(--critical)); border: 1px dashed rgb(var(--critical)/0.6); border-radius: 8px; padding: 6px 14px; opacity: 0; transform: scale(0.9) rotate(-3deg); transition: all 0.4s cubic-bezier(.16,.8,.24,1); }
+      .lost.on { opacity: 1; transform: rotate(-3deg); }
+      .checkrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+      .chk { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgb(var(--success)/0.4); display: flex; align-items: center; justify-content: center; color: rgb(var(--success)); opacity: 0.25; transform: scale(0.8); transition: all 0.3s; }
+      .chk.on { opacity: 1; transform: scale(1); background: rgb(var(--success)/0.12); }
+      .toast { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; border: 1px solid rgb(var(--warn)/0.5); background: rgb(var(--warn)/0.1); color: rgb(var(--warn)); border-radius: 10px; padding: 8px 13px; font-size: 13px; font-weight: 600; opacity: 0; transform: translateX(-10px); transition: all 0.45s cubic-bezier(.16,.8,.24,1); }
+      .toast.on { opacity: 1; transform: none; }
+
+      @media (prefers-reduced-motion: reduce) { .slide.active .r { transition-duration: 0.01ms; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="grain"></div>
+
+    <div id="overlay">
+      <section class="slide center" data-slide="0"><div class="inner">
+        <div class="eyebrow r" style="--i:0; justify-content:center;"><span class="bar"></span>SƏNAYE 4.0 HAKATONU 2026 &nbsp;/&nbsp; 4SİM &nbsp;/&nbsp; ÇAĞIRIŞ 01<span class="bar"></span></div>
+        <h1 class="title r" style="--i:1; font-size: clamp(64px,12vw,180px); margin-top:3vh;">Növbə<span class="cy">Radarı</span></h1>
+        <p class="lead r" style="--i:2; font-family:var(--font-display); font-size:clamp(18px,2.4vw,34px); font-weight:500; margin-top:2.4vh; line-height:1.35;">Növbə dəyişəndə heç bir kritik risk itməsin.<br><span style="color:rgb(var(--faint));">İki-agentli sənaye təhvil radarı.</span></p>
+        <div class="r" style="--i:3; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:4vh;">
+          <span class="chip emb">Canlı Gemini 2.5 Flash + STT</span><span class="chip cyb">2 Agent · İcra + Audit</span><span class="chip amb">Lokal On-Premise</span>
+        </div>
+        <p class="r mono" style="--i:4; margin-top:5vh; color:rgb(var(--faint)); font-size:clamp(12px,1.1vw,15px); letter-spacing:0.06em;">AzPolimer İstehsalat · Xətt №2 &nbsp;·&nbsp; Ruhin Bayramlı &nbsp;·&nbsp; Bakı, 2026</p>
+      </div></section>
+
+      <section class="slide" data-slide="1"><div class="inner">
+        <span class="kicker r" style="--i:0;">PROBLEM → HƏLL</span>
+        <h2 class="title r" style="--i:1; font-size:clamp(32px,4.6vw,66px); margin-top:1.5vh; max-width:15ch;">Şifahi təhvildə itən <span class="rd">“kiçik”</span> nasazlıq xətti dayandırır</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3vw; margin-top:4vh; max-width:1000px;">
+          <div class="glasscard r" style="--i:2; padding:24px 26px; border-color:rgb(var(--critical)/0.35);">
+            <div class="mono rd" style="font-size:13px; letter-spacing:0.15em; font-weight:700;">MÖVCUD REALLIQ · WhatsApp</div>
+            <div class="chat1" id="chat1"></div>
+            <div class="mono rd" style="margin-top:16px; font-size:clamp(20px,2.4vw,30px); font-weight:700;">→ 4 saat dayanma</div>
+          </div>
+          <div class="glasscard r" style="--i:3; padding:26px 28px; border-color:rgb(var(--success)/0.4);">
+            <div class="mono em" style="font-size:13px; letter-spacing:0.15em; font-weight:700;">NÖVBƏRADARI İLƏ</div>
+            <p class="lead" style="margin-top:14px; font-size:clamp(15px,1.5vw,19px); line-height:1.5; color:rgb(var(--fg));">15 san səsli qeyd → 2-agentli audit → 3-cü təkrarda avtomatik eskalasiya.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:18px;"><span class="chip rdb" style="padding:5px 12px;">Eskalasiya</span><span class="chip amb" style="padding:5px 12px;">Təmir Bileti</span><span class="chip emb" style="padding:5px 12px;">İnsan Təsdiqi</span></div>
+          </div>
+        </div>
+      </div></section>
+
+      <section class="slide" data-slide="2"><div class="inner" style="max-width:1200px; width:100%; display:grid; grid-template-columns:0.9fr 1.1fr; gap:4vw; align-items:center;">
+        <div>
+          <span class="kicker r" style="--i:0;">CANLI DEMO · 2-AGENT</span>
+          <h2 class="title r" style="--i:1; font-size:clamp(28px,3.8vw,54px); margin-top:1.5vh;">Qeyddən akta —<br><span class="lead" style="font-family:var(--font-display); color:rgb(var(--muted));">15 saniyədə</span></h2>
+          <p class="r lead" style="--i:2; margin-top:2vh; font-size:clamp(13px,1.2vw,16px); color:rgb(var(--muted)); max-width:34ch;">Operator danışır → STT mətnə çevirir → 2 agent analiz edir → akt hazırlanır. Son sözü insan deyir.</p>
+        </div>
+        <div class="r" style="--i:2;">
+          <div class="dconsole" data-demo="2">
+            <div class="dcursor" id="cur2"><svg viewBox="0 0 24 24" width="22" height="22" fill="#48b9f0" stroke="#05080f" stroke-width="1.2" stroke-linejoin="round"><path d="M5 3l14.5 8.5-6.2 1.4L16.4 19.6l-2.8 1.1-3-6.3L5 18.4z"/></svg><span class="ring"></span></div>
+            <div class="dhead"><span class="ddot"></span> NövbəRadarı · Növbə Təhvili <span style="margin-left:auto; color:rgb(var(--success));">Canlı · Gemini</span></div>
+            <div class="dbody">
+              <button class="dbtn" id="rec2"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg> Səsli Qeyd Al</button>
+              <div class="wave" id="wave2"><i style="animation-delay:0s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.25s"></i><i style="animation-delay:.05s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.12s"></i></div>
+              <div class="dstatus" id="stt2"><span class="spin"></span> Səs mətnə çevrilir (az-AZ STT)…</div>
+              <div class="dnote" id="note2"></div>
+              <div id="steps2">
+                <div class="dstep" data-s="1" style="border-color:rgb(var(--active)/0.3)"><span class="k" style="background:rgb(var(--active)/0.15); color:rgb(var(--active))">AGENT 1</span><div><b style="color:#fff; font-size:13px;">Təhvil Hazırlayıcı</b><div style="font-size:12px; color:rgb(var(--muted)); margin-top:1px;">Qeyd strukturlaşdırıldı · akt layihəsi quruldu</div></div></div>
+                <div class="dstep" data-s="2" style="border-color:rgb(var(--success)/0.3)"><span class="k" style="background:rgb(var(--success)/0.15); color:rgb(var(--success))">AGENT 2</span><div><b style="color:#fff; font-size:13px;">Audit &amp; Risk Radarı <span style="font-weight:500; color:rgb(var(--faint));">· yalnız oxu</span></b><div style="font-size:12px; color:rgb(var(--muted)); margin-top:1px;">#101, #102-də eyni qeyd — <span style="color:rgb(var(--critical)); font-weight:600;">3× TƏKRAR</span></div></div></div>
+              </div>
+              <div class="dact" id="act2">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-family:var(--font-mono); font-weight:700; color:#fff; display:flex; align-items:center; gap:8px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> AKT · Ekstruder-02</span>
+                  <span style="font-size:11px; font-weight:700; color:#fff; background:#dc2626; border-radius:999px; padding:3px 10px;">KRİTİK · TƏCİLİ</span>
+                </div>
+                <div style="font-size:13px; color:rgb(var(--muted)); margin-top:8px; line-height:1.5;">Avtomatik bilet <span class="mono" style="color:#fff">MT-EKS02</span> · ~<span class="mono countup" id="azn2" style="color:rgb(var(--critical)); font-weight:600;">0</span> AZN dayanma riski · <span style="color:rgb(var(--warn));">İnsan təsdiqi gözlənilir</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></section>
+
+      <section class="slide" data-slide="3"><div class="inner" style="max-width:620px;">
+        <span class="kicker r" style="--i:0;">CANLI MƏHSUL · ISA-101</span>
+        <h2 class="title r" style="--i:1; font-size:clamp(28px,4vw,56px); margin-top:1.5vh;">Risk paneli problemi <span class="rd">0.5 saniyədə</span> göstərir</h2>
+        <div class="r" style="--i:2; display:flex; flex-direction:column; gap:14px; margin-top:3vh;">
+          <div style="display:flex; gap:14px; align-items:center;"><span class="mono em" style="font-size:20px;">◆</span><span class="lead" style="font-size:clamp(14px,1.3vw,18px); color:rgb(var(--fg));">Mənbə istinadı — <span class="mono">Növbə #101 · #102</span></span></div>
+          <div style="display:flex; gap:14px; align-items:center;"><span class="mono rd" style="font-size:20px;">◆</span><span class="lead" style="font-size:clamp(14px,1.3vw,18px); color:rgb(var(--fg));">Avtomatik bilet <span class="mono">MT-EKS02</span> · ~<span class="mono countup" id="azn3">0</span> AZN risk</span></div>
+          <div style="display:flex; gap:14px; align-items:center;"><span class="mono am" style="font-size:20px;">◆</span><span class="lead" style="font-size:clamp(14px,1.3vw,18px); color:rgb(var(--fg));">İnsan təsdiqi + akt redaktəsi</span></div>
+        </div>
+        <div class="toast" id="tkt3"><span class="spin"></span> Texniki Xidmət bileti <span class="mono" style="color:#fff">MT-EKS02</span> yaradıldı</div>
+        <a class="btn3d r" style="--i:4; margin-top:3vh;" href="/" target="_blank" rel="noopener">Canlı Tətbiqi Aç →</a>
+      </div></section>
+
+      <section class="slide center" data-slide="4"><div class="inner">
+        <span class="kicker r" style="--i:0;">XƏRC · MƏXFİLİK · ROI</span>
+        <h2 class="title r" style="--i:1; font-size:clamp(30px,4.4vw,62px); margin-top:1.5vh;">Ayda <span class="em">~<span class="countup" id="roi80">0</span> AZN</span> → <span class="rd">~<span class="countup" id="roi4000">0</span> AZN</span> riski önlənir</h2>
+        <div class="r" style="--i:2; font-family:var(--font-display); font-weight:700; font-size:clamp(90px,16vw,230px); line-height:1; margin-top:2vh; text-shadow:0 0 80px rgb(var(--success)/0.5);">~<span class="countup" id="roi50">0</span><span class="em">×</span></div>
+        <p class="r lead" style="--i:3; font-size:clamp(14px,1.4vw,19px); margin-top:1vh; max-width:760px; margin-left:auto; margin-right:auto; color:rgb(var(--muted));">Hipotetik ROI — ayda 1 dəfə 4 saatlıq dayanmanın qarşısı (~1 000 AZN/saat). <span style="color:rgb(var(--faint));">2 həftəlik pilotda təsdiqlənəcək.</span></p>
+      </div></section>
+
+      <section class="slide" data-slide="5"><div class="inner">
+        <span class="kicker r" style="--i:0;">SÜBUT · HAZIRLIQ</span>
+        <h2 class="title r" style="--i:1; font-size:clamp(32px,4.6vw,66px); margin-top:1.5vh;">Sabahdan zavod pilotuna <span class="em">hazırdır</span></h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:4vh; max-width:940px;">
+          <div class="glasscard r" style="--i:2; padding:22px 26px;"><div class="em mono" style="font-weight:700; letter-spacing:0.1em;">BU GÜN HAZIR</div><p class="lead" style="margin-top:10px; color:rgb(var(--fg)); font-size:clamp(13px,1.3vw,17px);">Canlı Gemini + STT · 2-agent audit · JSON/MD yaddaş · akt redaktəsi · lokal LLM</p></div>
+          <div class="glasscard r" style="--i:3; padding:22px 26px;"><div class="cy mono" style="font-weight:700; letter-spacing:0.1em;">TEST OLUNUB</div><p class="lead" style="margin-top:10px; color:rgb(var(--fg)); font-size:clamp(13px,1.3vw,17px);"><span class="mono em" id="t99" style="font-weight:700;">0/9</span> avtomatlaşdırılmış ssenari · <span class="em">0 xəta</span> + canlı E2E</p><div class="checkrow" id="checks5"></div></div>
+          <div class="glasscard r" style="--i:4; padding:22px 26px;"><div class="am mono" style="font-weight:700; letter-spacing:0.1em;">MƏHDUDİYYƏT</div><p class="lead" style="margin-top:10px; color:rgb(var(--fg)); font-size:clamp(13px,1.3vw,17px);">Səs-küylü sexdə mikrofon dəqiqliyi pilotda ölçülməlidir</p></div>
+          <div class="glasscard r" style="--i:5; padding:22px 26px;"><div class="cy mono" style="font-weight:700; letter-spacing:0.1em;">NÖVBƏTİ ADDIM</div><p class="lead" style="margin-top:10px; color:rgb(var(--fg)); font-size:clamp(13px,1.3vw,17px);">1 xətdə 2 həftəlik pilot + <span class="mono">SAP/1C/CMMS</span> API</p></div>
+        </div>
+      </div></section>
+
+      <section class="slide center" data-slide="6"><div class="inner">
+        <span class="kicker r" style="--i:0; justify-content:center; display:flex;">NÖVBƏRADARI</span>
+        <h2 class="title r" style="--i:1; font-size:clamp(40px,6.4vw,104px); margin-top:2vh; line-height:1.08;">Növbə dəyişir —<br><span class="cy">yaddaş və nəzarət itmir.</span></h2>
+        <p class="r lead" style="--i:2; margin-top:4vh; font-family:var(--font-mono); font-size:clamp(12px,1.1vw,15px); letter-spacing:0.1em; color:rgb(var(--faint));">Ruhin Bayramlı · Sənaye 4.0 Hakatonu 2026 · 4SİM</p>
+      </div></section>
+    </div>
+
+    <div class="chrome">
+      <div class="brandchip"><span class="dot"></span> NövbəRadarı · 3D</div>
+      <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+      <div class="counter"><span class="cur" id="cur">01</span><span class="tot"> / 07</span></div>
+      <div class="navbtns">
+        <button class="navbtn" id="prev" aria-label="Əvvəlki"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="navbtn" id="next" aria-label="Növbəti"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="hint" id="hint"><span>KEÇİD</span><span class="key">→</span><span class="key">Space</span><span style="margin-left:6px;">TAM EKRAN</span><span class="key">F</span><span style="margin-left:6px;">1–7</span></div>
+
+    <div id="loader"><div class="loadring"></div><div class="loadtxt">Növbə<span style="color:#48b9f0;">Radarı</span></div><div class="loadsub">3D okean yüklənir…</div></div>
+    <div id="nowebgl">Bu cihazda WebGL dəstəklənmir. Düz versiyanı açın:<br><br><a style="color:#48b9f0;" href="/pitch.html">/pitch.html</a></div>
+
+    <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+    <script type="module">
+      import * as THREE from 'three';
+
+      const COL = { bg:0x05080f, active:0x48b9f0, success:0x36d399, warn:0xf6b53c, critical:0xef4444, panel:0x0b1220 };
+      const HEX = { active:'#48b9f0', success:'#36d399', warn:'#f6b53c', critical:'#ef4444' };
+      const TOTAL = 7, SPACING = 104;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const blinkers = [], billboards = [];
+
+      const canvas = document.getElementById('scene');
+      let renderer;
+      try { renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' }); }
+      catch (e) { document.getElementById('nowebgl').style.display='flex'; document.getElementById('loader').classList.add('hide'); throw e; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0c1c32, 0.0135);   // lighter blue atmosphere (kills the void), still hides neighbour scenes
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.1, 3000);
+
+      scene.add(new THREE.AmbientLight(0x9ab2d2, 1.05));
+      scene.add(new THREE.HemisphereLight(0x2f6a90, 0x0b1a2c, 0.9));
+      const l1 = new THREE.PointLight(COL.active, 2.7, 700); l1.position.set(30,40,50); scene.add(l1);
+      const l2 = new THREE.PointLight(COL.success, 1.8, 700); l2.position.set(-40,10,10); scene.add(l2);
+
+      // ===== NEW BACKGROUND: gradient sky dome ======================================
+      (function sky(){
+        const c=document.createElement('canvas'); c.width=16; c.height=256; const g=c.getContext('2d');
+        const grd=g.createLinearGradient(0,0,0,256);
+        grd.addColorStop(0,'#071327'); grd.addColorStop(0.42,'#0b2038'); grd.addColorStop(0.7,'#134362'); grd.addColorStop(0.87,'#1f6a8c'); grd.addColorStop(1,'#0e2740');
+        g.fillStyle=grd; g.fillRect(0,0,16,256);
+        const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+        const dome=new THREE.Mesh(new THREE.SphereGeometry(1400,32,16), new THREE.MeshBasicMaterial({ map:tex, side:THREE.BackSide, fog:false, depthWrite:false }));
+        scene.add(dome);
+      })();
+
+      // ===== NEW BACKGROUND: flowing digital ocean (animated wave field) ============
+      const ocean = (function(){
+        const geo=new THREE.PlaneGeometry(900, 1600, 70, 150); geo.rotateX(-Math.PI/2);
+        // filled water gives the surface body (not thin lines in a void)
+        const fill=new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:0x0b2c47, transparent:true, opacity:0.55, fog:true, side:THREE.DoubleSide, depthWrite:false }));
+        fill.position.set(0,-20,-SPACING*3); scene.add(fill);
+        const wire=new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:COL.active, wireframe:true, transparent:true, opacity:0.32, fog:true }));
+        wire.position.copy(fill.position); scene.add(wire);
+        const arr=geo.attributes.position.array;
+        return { arr, pos:geo.attributes.position };
+      })();
+      function waveY(x,z,t){ return Math.sin(x*0.035+t*0.8)*2.1 + Math.sin(z*0.045+t*0.6)*2.6 + Math.sin((x+z)*0.025+t*1.1)*1.2; }
+
+      // soft drifting haze above the water
+      function glowTex(){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); const d=g.createRadialGradient(64,64,0,64,64,64); d.addColorStop(0,'rgba(255,255,255,1)'); d.addColorStop(0.2,'rgba(255,255,255,0.8)'); d.addColorStop(0.5,'rgba(255,255,255,0.25)'); d.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=d; g.fillRect(0,0,128,128); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
+      const GLOW = glowTex();
+      function glowSprite(color,size){ const s=new THREE.Sprite(new THREE.SpriteMaterial({ map:GLOW, color, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:true })); s.scale.setScalar(size); return s; }
+      function beacon(parent,x,y,z,color,size,speed,base){ const s=glowSprite(color,size); s.position.set(x,y,z); parent.add(s); blinkers.push({ s, speed, phase:Math.random()*6.28, base:base==null?1:base }); return s; }
+      function pointCloud(count,color,size,fn){ const geo=new THREE.BufferGeometry(); const pos=new Float32Array(count*3); for(let i=0;i<count;i++){ const p=fn(i); pos[i*3]=p.x; pos[i*3+1]=p.y; pos[i*3+2]=p.z; } geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); return new THREE.Points(geo,new THREE.PointsMaterial({ color, size, map:GLOW, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:true })); }
+      const haze = pointCloud(1800, 0xbcd6f2, 0.7, ()=> new THREE.Vector3((Math.random()-0.5)*340, -16+Math.random()*75, -SPACING*3 + (Math.random()-0.5)*1050)); haze.material.opacity=0.5; scene.add(haze);
+      const haze2 = pointCloud(1000, 0x4fd6a6, 0.6, ()=> new THREE.Vector3((Math.random()-0.5)*280, -14+Math.random()*64, -SPACING*3 + (Math.random()-0.5)*950)); haze2.material.opacity=0.3; scene.add(haze2);
+      // colourful nebula clouds spread along the whole journey — ambient background fill, no clutter
+      (function(){
+        const cc=[0x1e6e9e, 0x1f7a63, 0x45407e, 0x2b6f90];
+        for(let i=0;i<10;i++){ const s=glowSprite(cc[i%4], 180+Math.random()*150); s.position.set((i%2?1:-1)*(85+Math.random()*130), 18+Math.random()*64, -20 - i*68 - Math.random()*30); s.material.opacity=0.12; s.material.depthTest=false; scene.add(s); }
+      })();
+
+      function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+      function wrapText(g,text,x,y,maxW,lh){ const words=text.split(' '); let line='',yy=y; for(const w of words){ const tt=line+w+' '; if(g.measureText(tt).width>maxW&&line){ g.fillText(line.trim(),x,yy); line=w+' '; yy+=lh; } else line=tt; } g.fillText(line.trim(),x,yy); }
+      function planeFromCanvas(c,w,h){ const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4; const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, fog:true })); billboards.push(m); return m; }
+      function nodeLabel(title,sub,hex){ const W=480,H=150,c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.clearRect(0,0,W,H); g.fillStyle='rgba(8,12,20,0.88)'; roundRect(g,6,6,W-12,H-12,20); g.fill(); g.lineWidth=2; g.strokeStyle=hex; g.globalAlpha=0.6; roundRect(g,6,6,W-12,H-12,20); g.stroke(); g.globalAlpha=1; g.fillStyle=hex; roundRect(g,22,28,9,H-56,4); g.fill(); g.fillStyle=hex; g.font='700 29px "JetBrains Mono", monospace'; g.fillText(title,48,56); g.fillStyle='#c9d3e0'; g.font='500 23px Inter, sans-serif'; wrapText(g,sub,48,92,W-70,28); return planeFromCanvas(c,9,2.81); }
+      function isaCard(opts,w,h){ const W=560,H=360,c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.clearRect(0,0,W,H); g.fillStyle=opts.bg; roundRect(g,4,4,W-8,H-8,26); g.fill(); g.lineWidth=opts.crit?6:2; g.strokeStyle=opts.border; roundRect(g,4,4,W-8,H-8,26); g.stroke(); g.fillStyle=opts.crit?'#fff':'#97a4b8'; g.font='700 36px "JetBrains Mono", monospace'; g.fillText(opts.machine,36,66); if(opts.badge){ g.font='700 21px Inter, sans-serif'; const tw=g.measureText(opts.badge).width+36; g.fillStyle=opts.badgeBg; roundRect(g,W-36-tw,36,tw,40,20); g.fill(); g.fillStyle=opts.badgeFg; g.fillText(opts.badge,W-36-tw+18,64); } g.fillStyle=opts.crit?'#fff':'#c9d3e0'; g.font='600 28px "Space Grotesk", sans-serif'; wrapText(g,opts.title,36,128,W-72,36); if(opts.footer){ g.strokeStyle='rgba(255,255,255,0.1)'; g.lineWidth=1; g.beginPath(); g.moveTo(36,H-92); g.lineTo(W-36,H-92); g.stroke(); g.fillStyle=opts.footerColor; g.font='600 24px "JetBrains Mono", monospace'; g.fillText(opts.footer,36,H-50); } return planeFromCanvas(c,w,h); }
+
+      // ===== ONE clean scene per slide (only the active one is shown) ===============
+      const scenes = [];
+      function addScene(i, dist, builder){
+        const group = new THREE.Group(); group.position.set(Math.sin(i*0.6)*24, 0, -i*SPACING); scene.add(group);
+        const api = builder(group) || {};
+        const c = group.position.clone();
+        const fwd = new THREE.Vector3(Math.sin((i+1)*0.6)*24, 0, -(i+1)*SPACING).sub(new THREE.Vector3(Math.sin((i-1)*0.6)*24, 0, -(i-1)*SPACING)).normalize();
+        const pos = c.clone().addScaledVector(fwd, -dist); pos.y += (api.camY==null?4:api.camY);
+        const look = c.clone(); look.y += (api.lookY||0);
+        scenes.push({ group, update: api.update||(()=>{}), cam:{ pos, look } });
+      }
+
+      // 0 — RADAR (clean, floating over the ocean)
+      addScene(0, 30, (G)=>{
+        G.position.y = 3;
+        G.add(new THREE.Mesh(new THREE.IcosahedronGeometry(9,2), new THREE.MeshBasicMaterial({ color:COL.active, wireframe:true, transparent:true, opacity:0.24 })));
+        const inner=new THREE.Mesh(new THREE.IcosahedronGeometry(6,1), new THREE.MeshBasicMaterial({ color:COL.success, wireframe:true, transparent:true, opacity:0.16 })); G.add(inner);
+        for(let i=0;i<3;i++){ const r=new THREE.Mesh(new THREE.TorusGeometry(9+i*1.7,0.03,8,120), new THREE.MeshBasicMaterial({ color:COL.active, transparent:true, opacity:0.32-i*0.07 })); r.rotation.x=Math.PI/2; r.rotation.z=i*0.3; G.add(r); }
+        const sweep=new THREE.Mesh(new THREE.CircleGeometry(9,40,0,Math.PI*0.42), new THREE.MeshBasicMaterial({ color:COL.active, transparent:true, opacity:0.12, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false })); sweep.rotation.x=Math.PI/2; G.add(sweep);
+        G.add(glowSprite(COL.active,3));
+        const blip=[]; const bc=[COL.critical,COL.warn,COL.success]; for(let i=0;i<3;i++){ const s=glowSprite(bc[i],1.5); blip.push(s); G.add(s); }
+        return { camY:2, update:(t)=>{ G.rotation.y=t*0.1; inner.rotation.y=t*0.3; inner.rotation.x=t*0.15; sweep.rotation.z=-t*1.1; blip.forEach((s,i)=>{ const a=t*0.7+i*2.1,rr=4+i*2; s.position.set(Math.cos(a)*rr,Math.sin(t+i)*3,Math.sin(a)*rr); s.scale.setScalar(1.2+Math.sin(t*2+i)*0.5); }); } };
+      });
+
+      // 1 — PROBLEM vs SOLUTION (clean split)
+      addScene(1, 34, (G)=>{
+        const cl=pointCloud(600,COL.critical,0.6,()=>new THREE.Vector3(-15+(Math.random()-0.5)*12,(Math.random()-0.5)*12,(Math.random()-0.5)*10)); cl.material.opacity=0.6; G.add(cl);
+        const clean=new THREE.CatmullRomCurve3([ new THREE.Vector3(9,-5,2), new THREE.Vector3(13,-1,-1), new THREE.Vector3(17,3,1), new THREE.Vector3(21,6,-2) ]);
+        G.add(new THREE.Mesh(new THREE.TubeGeometry(clean,80,0.14,10,false), new THREE.MeshBasicMaterial({ color:COL.success, transparent:true, opacity:0.5 })));
+        const fl=[]; for(let i=0;i<50;i++){ const s=glowSprite(i%2?COL.active:COL.success,0.9); G.add(s); fl.push({s,o:Math.random()}); }
+        const lbad=nodeLabel('İTİR','Şifahi · WhatsApp — soruşulmur',HEX.critical); lbad.position.set(-13,9,0); G.add(lbad);
+        const lgood=nodeLabel('AXIR','NövbəRadarı — strukturlu təhvil',HEX.success); lgood.position.set(16,10,0); G.add(lgood);
+        beacon(G,-13,5,1,COL.critical,2.3,8); beacon(G,16,6,0,COL.success,1.7,3);
+        return { lookY:1, update:(t)=>{ cl.rotation.y=t*0.2; fl.forEach(f=>{ f.o=(f.o+0.0032)%1; f.s.position.copy(clean.getPointAt(f.o)); f.s.material.opacity=Math.sin(f.o*Math.PI); }); } };
+      });
+
+      // 2 — PIPELINE (clean row + labels)
+      addScene(2, 40, (G)=>{
+        G.position.y = 2;
+        const nx=[-24,-8,8,24]; const ncol=[COL.active,COL.active,COL.success,COL.warn]; const hex=[HEX.active,HEX.active,HEX.success,HEX.warn];
+        const labs=[['01 · GİRİŞ','Səs / Mətn — Gemini 2.5 Flash STT'],['AGENT 1','Təhvil Hazırlayıcı — strukturlaşdırma'],['AGENT 2 · OXU','Audit & Risk Radarı — yaddaş'],['04 · İNSAN','Təsdiq & Redaktə — Növbə #104']];
+        const pts=nx.map(x=>new THREE.Vector3(x,0,0)); const nodes=[];
+        nx.forEach((x,i)=>{ const core=new THREE.Mesh(new THREE.IcosahedronGeometry(2,1), new THREE.MeshStandardMaterial({ color:ncol[i], emissive:ncol[i], emissiveIntensity:0.7, metalness:0.3, roughness:0.4 })); core.position.set(x,0,0); G.add(core); const wire=new THREE.Mesh(new THREE.IcosahedronGeometry(3,1), new THREE.MeshBasicMaterial({ color:ncol[i], wireframe:true, transparent:true, opacity:0.3 })); wire.position.set(x,0,0); G.add(wire); const gl=glowSprite(ncol[i],6); gl.position.set(x,0,0); gl.material.opacity=0.5; G.add(gl); const ly=(i%2===0)?5:8; const lab=nodeLabel(labs[i][0],labs[i][1],hex[i]); lab.position.set(x,ly,0.5); G.add(lab); G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,3,0),new THREE.Vector3(x,ly-1.4,0)]), new THREE.LineBasicMaterial({ color:ncol[i], transparent:true, opacity:0.35 }))); beacon(G,x,3.2,1.2,ncol[i],1.1,4+i*0.9); nodes.push({core,wire}); });
+        for(let i=0;i<nx.length-1;i++) G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([pts[i],pts[i+1]]), new THREE.LineBasicMaterial({ color:0x2b3a4f, transparent:true, opacity:0.6 })));
+        const chain=new THREE.CatmullRomCurve3(pts); const fl=[]; for(let i=0;i<80;i++){ const s=glowSprite(COL.active,0.8); G.add(s); fl.push({s,o:i/80}); }
+        return { camY:4, lookY:3, update:(t)=>{ nodes.forEach((n,i)=>{ n.wire.rotation.y=t*(0.3+i*0.1); n.wire.rotation.x=t*0.2; n.core.scale.setScalar(1+Math.sin(t*2+i)*0.06); }); fl.forEach(f=>{ f.o=(f.o+0.0028)%1; const p=chain.getPointAt(f.o); f.s.position.copy(p); f.s.material.color.setHex(f.o<0.6?COL.active:COL.success); }); } };
+      });
+
+      // 3 — ISA-101 (clean: 1 critical + 1 calm card)
+      addScene(3, 27, (G)=>{
+        G.position.y = 2;
+        const crit=isaCard({ machine:'Ekstruder-02', crit:true, bg:'rgba(40,8,8,0.96)', border:'rgba(239,68,68,0.9)', badge:'KRİTİK · TƏCİLİ', badgeBg:'#dc2626', badgeFg:'#fff', title:'Təkrarlanan titrəyiş — 3-cü növbədə eyni nasazlıq', footer:'MT-EKS02 · ~4 000 AZN', footerColor:'#ef4444' },15,9.6); crit.position.set(-1,1.5,1); G.add(crit);
+        const halo=glowSprite(COL.critical,16); halo.position.set(-1,1.5,0.3); halo.material.opacity=0.3; G.add(halo);
+        const ok=isaCard({ machine:'Kompressor-03', bg:'rgba(11,16,25,0.96)', border:'rgba(54,211,153,0.4)', badge:'Normal', badgeBg:'rgba(54,211,153,0.2)', badgeFg:'#36d399', title:'Təzyiq normada · tədbir tələb olunmur', footer:'OK', footerColor:'#36d399' },10,6.4); ok.position.set(11,-5,-4); G.add(ok);
+        beacon(G,-6,6,2,COL.critical,2.4,9); beacon(G,4,6,2,COL.critical,2.1,9);
+        return { update:(t)=>{ crit.position.y=1.5+Math.sin(t*1.2)*0.3; halo.position.y=crit.position.y; halo.material.opacity=0.2+Math.abs(Math.sin(t*2))*0.3; halo.scale.setScalar(15+Math.sin(t*2)*2.5); ok.position.y=-5+Math.sin(t+1)*0.25; } };
+      });
+
+      // 4 — ROI (clean ascending bars)
+      addScene(4, 36, (G)=>{
+        G.position.y = 1;
+        const bars=[]; for(let i=0;i<7;i++){ const h=2+i*2; const b=new THREE.Mesh(new THREE.BoxGeometry(2,h,2), new THREE.MeshStandardMaterial({ color:COL.success, emissive:COL.success, emissiveIntensity:0.4, metalness:0.4, roughness:0.3, transparent:true, opacity:0.92 })); b.position.set(-18+i*6,-6+h/2,0); b.scale.y=0.01; G.add(b); bars.push(b); }
+        const lbl=nodeLabel('~50× ROI','Ayda ~80 AZN → ~4 000 AZN qənaət',HEX.success); lbl.position.set(0,12,0); G.add(lbl);
+        beacon(G,19,8,1,COL.success,2.1,3.2); beacon(G,-19,8,1,COL.success,2.1,3.2);
+        let intro=0;
+        return { camY:3, lookY:2, update:(t)=>{ intro=Math.min(1,intro+0.004); bars.forEach((b,i)=>{ const tg=Math.min(1,Math.max(0.01,intro*1.5-i*0.1)); b.scale.y+=(tg-b.scale.y)*0.08; }); } };
+      });
+
+      // 5 — EVIDENCE (clean shield ring)
+      addScene(5, 28, (G)=>{
+        G.position.y = 2;
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(6.5,0.17,16,120), new THREE.MeshStandardMaterial({ color:COL.success, emissive:COL.success, emissiveIntensity:0.6, metalness:0.5, roughness:0.3 })); G.add(ring);
+        const ring2=new THREE.Mesh(new THREE.TorusGeometry(8.6,0.05,8,120), new THREE.MeshBasicMaterial({ color:COL.active, transparent:true, opacity:0.4 })); G.add(ring2);
+        const chk=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-2.4,-0.2,0),new THREE.Vector3(-0.5,-2.2,0),new THREE.Vector3(2.8,2.4,0)]),24,0.32,8), new THREE.MeshStandardMaterial({ color:COL.success, emissive:COL.success, emissiveIntensity:0.8 })); G.add(chk);
+        const halo=glowSprite(COL.success,17); halo.material.opacity=0.22; G.add(halo);
+        const lbl=nodeLabel('9/9 · 0 XƏTA','Avtomatlaşdırılmış ssenari + canlı E2E',HEX.success); lbl.position.set(0,11,0); G.add(lbl);
+        beacon(G,-8,2,2,COL.success,1.9,3.5); beacon(G,8,2,2,COL.active,1.7,2.8);
+        return { update:(t)=>{ ring.rotation.z=t*0.4; ring2.rotation.z=-t*0.3; ring2.rotation.x=t*0.2; chk.rotation.z=Math.sin(t*0.6)*0.08; halo.scale.setScalar(16*(1+Math.sin(t*2)*0.06)); } };
+      });
+
+      // 6 — CLOSING (radar echo burst)
+      addScene(6, 32, (G)=>{
+        G.position.y = 2;
+        const rings=[]; for(let i=0;i<4;i++){ const r=new THREE.Mesh(new THREE.TorusGeometry(4+i*3,0.04,8,120), new THREE.MeshBasicMaterial({ color:i%2?COL.active:COL.success, transparent:true, opacity:0.4 })); r.rotation.x=Math.PI/2; G.add(r); rings.push(r); }
+        const core=glowSprite(COL.active,5); G.add(core);
+        const burst=pointCloud(1800,COL.active,0.6,()=>{ const a=Math.random()*Math.PI*2, ph=Math.acos(2*Math.random()-1), rr=2+Math.random()*32; return new THREE.Vector3(rr*Math.sin(ph)*Math.cos(a),rr*Math.sin(ph)*Math.sin(a),rr*Math.cos(ph)); }); burst.material.opacity=0.55; G.add(burst);
+        beacon(G,0,9,0,COL.active,2.4,2.6);
+        return { update:(t)=>{ burst.rotation.y=t*0.08; burst.rotation.x=t*0.04; rings.forEach((r,i)=>{ r.scale.setScalar(1+Math.sin(t*1.5-i*0.5)*0.12); r.material.opacity=0.2+Math.abs(Math.sin(t-i*0.4))*0.3; }); core.scale.setScalar(4+Math.sin(t*2)*1.2); } };
+      });
+
+      // ===== camera (smooth fly + turn, NO shake) + show only active scene =========
+      let current=0, swingSign=-1;
+      const camAnim={ active:false, t:0, dur:1.9, swing:1, fromP:new THREE.Vector3(), toP:new THREE.Vector3(), fromL:new THREE.Vector3(), toL:new THREE.Vector3() };
+      const lookTarget=new THREE.Vector3().copy(scenes[0].cam.look);
+      camera.position.copy(scenes[0].cam.pos);
+      const ease=(x)=> x<0.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2;
+      const mouse={ x:0, y:0 };
+      const _f=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0), _right=new THREE.Vector3(), _q=new THREE.Quaternion(), _tp=new THREE.Vector3(), _tl=new THREE.Vector3();
+
+      // ===== scenario engine — animated product demos per slide =====
+      let demoTimers=[], demoRun=0;
+      function DT(ms,fn){ const id=setTimeout(fn,ms); demoTimers.push(id); return id; }
+      function clearDemo(){ demoTimers.forEach(clearTimeout); demoTimers=[]; demoRun++; }
+      const qs=(s)=>document.querySelector(s);
+      function on(s){ const e=qs(s); if(e) e.classList.add('on'); }
+      function off(s){ const e=qs(s); if(e) e.classList.remove('on'); }
+      function typeTo(el,text,cps,done){ if(!el) return; let k=0; const my=demoRun; (function s(){ if(my!==demoRun) return; el.innerHTML=text.slice(0,k)+(k<text.length?'<span class="caret"></span>':''); if(k<text.length){ k++; DT(1000/cps,s); } else { el.innerHTML=text; done&&done(); } })(); }
+      function countTo(el,to,dur){ if(!el) return; const my=demoRun, t0=performance.now(); (function s(now){ if(my!==demoRun) return; const p=Math.min(1,(now-t0)/dur); el.textContent=Math.round(to*(1-Math.pow(1-p,3))).toLocaleString('az-AZ'); if(p<1) requestAnimationFrame(s); })(performance.now()); }
+      function resetDemos(){
+        ['#wave2','#stt2','#act2','#tkt3','#steps2 .dstep[data-s="1"]','#steps2 .dstep[data-s="2"]'].forEach(off);
+        const n=qs('#note2'); if(n) n.innerHTML='';
+        const c2=qs('#cur2'); if(c2){ c2.style.left='40px'; c2.style.top='56px'; c2.classList.remove('click'); }
+        const chat=qs('#chat1'); if(chat) chat.innerHTML='';
+        ['#azn2','#azn3','#roi80','#roi4000','#roi50'].forEach(s=>{ const e=qs(s); if(e) e.textContent='0'; });
+        const t=qs('#t99'); if(t) t.textContent='0/9'; const ch=qs('#checks5'); if(ch) ch.innerHTML='';
+      }
+      const SCEN={
+        1: ()=>{ const chat=qs('#chat1'); if(!chat) return;
+          const msgs=[['Növbə #101 · Elçin','Ekstruder-02 titrəyir, müvəqqəti yağladım.'],['Növbə #102 · Tural','Yenə yağladım, sonra baxarıq.'],['Növbə #103 · Rəşad','Təzyiq düşür deyə yağladım.']];
+          msgs.forEach((m,i)=>{ const b=document.createElement('div'); b.className='bub'; b.innerHTML='<span class="who">'+m[0]+'</span>'+m[1]; chat.appendChild(b); DT(400+i*820,()=>b.classList.add('on')); });
+          const lost=document.createElement('div'); lost.className='lost'; lost.textContent='⟶ MƏLUMAT İTDİ'; chat.appendChild(lost); DT(400+msgs.length*820+400,()=>lost.classList.add('on')); },
+        2: ()=>{ const cur=qs('#cur2'), rec=qs('#rec2');
+          DT(400,()=>{ if(cur){ cur.style.left='80px'; cur.style.top='106px'; } });
+          DT(1300,()=>{ cur&&cur.classList.add('click'); rec&&rec.classList.add('press'); });
+          DT(1680,()=>{ cur&&cur.classList.remove('click'); rec&&rec.classList.remove('press'); on('#wave2'); });
+          DT(2900,()=>{ off('#wave2'); on('#stt2'); });
+          DT(3900,()=>{ off('#stt2'); typeTo(qs('#note2'),'“Ekstruder-02-də titrəyiş var, yenə müvəqqəti yağladım, növbəti növbə baxsın.”',34,()=>{
+            DT(500,()=>on('#steps2 .dstep[data-s="1"]')); DT(1300,()=>on('#steps2 .dstep[data-s="2"]'));
+            DT(2200,()=>{ on('#act2'); countTo(qs('#azn2'),4000,1300); }); }); }); },
+        3: ()=>{ DT(500,()=>{ on('#tkt3'); countTo(qs('#azn3'),4000,1400); }); },
+        4: ()=>{ DT(300,()=>countTo(qs('#roi80'),80,900)); DT(700,()=>countTo(qs('#roi4000'),4000,1300)); DT(1300,()=>countTo(qs('#roi50'),50,1000)); },
+        5: ()=>{ const row=qs('#checks5'), t=qs('#t99'); if(!row) return;
+          for(let i=0;i<9;i++){ const d=document.createElement('div'); d.className='chk'; d.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'; row.appendChild(d); DT(400+i*170,()=>{ d.classList.add('on'); if(t) t.textContent=(i+1)+'/9'; }); } },
+      };
+      function runScenario(i){ clearDemo(); resetDemos(); const fn=SCEN[i]; if(fn) DT(700,fn); }
+
+      function flyTo(i){
+        i=Math.max(0,Math.min(TOTAL-1,i)); current=i; const s=scenes[i];
+        camAnim.fromP.copy(camera.position); camAnim.toP.copy(s.cam.pos);
+        camAnim.fromL.copy(lookTarget); camAnim.toL.copy(s.cam.look);
+        camAnim.t=0; camAnim.active=true; camAnim.dur=reduce?0.01:1.9; swingSign*=-1; camAnim.swing=swingSign;
+        document.querySelectorAll('.slide').forEach((sl,idx)=>sl.classList.toggle('active',idx===i));
+        document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+        document.getElementById('pfill').style.width=((i+1)/TOTAL*100)+'%';
+        document.body.classList.add('touched');
+        runScenario(i);
+      }
+
+      window.addEventListener('pointermove',(e)=>{ mouse.x=e.clientX/window.innerWidth-0.5; mouse.y=e.clientY/window.innerHeight-0.5; });
+      const next=()=>flyTo(current+1), prev=()=>flyTo(current-1);
+      document.getElementById('next').addEventListener('click',next);
+      document.getElementById('prev').addEventListener('click',prev);
+      window.addEventListener('keydown',(e)=>{ if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); next(); } else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); prev(); } else if(e.key==='Home') flyTo(0); else if(e.key==='End') flyTo(TOTAL-1); else if(e.key.toLowerCase()==='f'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); } else if(/^[1-7]$/.test(e.key)) flyTo(parseInt(e.key,10)-1); });
+      window.addEventListener('click',(e)=>{ if(e.target.closest('a,button,.navbtn')) return; const x=e.clientX/window.innerWidth; if(x>0.68) next(); else if(x<0.32) prev(); });
+      window.addEventListener('resize',()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,2)); });
+
+      const clock=new THREE.Clock();
+      function tick(){
+        const t=clock.getElapsedTime();
+        // animate ocean waves
+        const arr=ocean.arr; for(let i=0;i<arr.length;i+=3){ arr[i+1]=waveY(arr[i],arr[i+2],t); } ocean.pos.needsUpdate=true;
+        haze.rotation.y=t*0.008;
+
+        if(camAnim.active){
+          camAnim.t+=(1/60)/camAnim.dur; const e=ease(Math.min(1,camAnim.t)); const bump=Math.sin(e*Math.PI);
+          camera.position.lerpVectors(camAnim.fromP,camAnim.toP,e);
+          _f.copy(camAnim.toP).sub(camAnim.fromP); _right.crossVectors(_f,_up).normalize();
+          camera.position.addScaledVector(_right, bump*24*camAnim.swing);
+          camera.position.y += bump*8;
+          lookTarget.lerpVectors(camAnim.fromL,camAnim.toL,e);
+          lookTarget.addScaledVector(_right, bump*12*camAnim.swing);
+          if(camAnim.t>=1) camAnim.active=false;
+        } else {
+          // mouse no longer moves the environment — only a gentle automatic sway
+          const sp=scenes[current].cam.pos;
+          _tp.set(sp.x + Math.sin(t*0.28)*0.7, sp.y + Math.sin(t*0.5)*0.4, sp.z);
+          camera.position.lerp(_tp,0.04);
+          lookTarget.lerp(scenes[current].cam.look, 0.06);
+        }
+        camera.lookAt(lookTarget);
+
+        for(let i=0;i<blinkers.length;i++){ const b=blinkers[i]; b.s.material.opacity=b.base*(0.1+0.9*Math.pow(0.5+0.5*Math.sin(t*b.speed+b.phase),4)); }
+        for(let i=0;i<billboards.length;i++) billboards[i].quaternion.copy(camera.quaternion);
+        // only current scene (+immediate neighbours for transition) is visible → no clutter
+        for(let i=0;i<scenes.length;i++){ const vis=Math.abs(i-current)<=1; scenes[i].group.visible=vis; if(vis&&Math.abs(i-current)<=1) scenes[i].update(t); }
+        renderer.render(scene,camera);
+        requestAnimationFrame(tick);
+      }
+
+      flyTo(0);
+      renderer.render(scene,camera);
+      requestAnimationFrame(()=>{ tick(); setTimeout(()=>document.getElementById('loader').classList.add('hide'),400); });
+    </script>
+  </body>
+</html>

@@ -37,7 +37,7 @@ export default function HistoryViewer({ history, highlight }) {
 
       {/* Recurring-risk indicator — the memory→analysis link */}
       {recurring.length > 0 && (
-        <div className="mb-4 shrink-0 rounded-r-lg border-l-4 border-l-red-500 border-y border-r border-white/10 bg-red-950/70 p-3">
+        <div className="mb-4 shrink-0 rounded-r-lg border-l-4 border-l-critical border-y border-r border-line bg-critical/10 p-3">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-critical">
             <Radar size={13} aria-hidden="true" /> Təkrarlanan risk aşkarlandı
           </p>
@@ -45,10 +45,10 @@ export default function HistoryViewer({ history, highlight }) {
             {recurring.map(([machine, src]) => (
               <div key={machine} className="flex min-w-0 flex-col gap-1.5 text-xs">
                 <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="mono flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-white"><Cpu size={12} className="shrink-0 text-red-300" aria-hidden="true" /> {machine}</span>
-                  <b className="mono shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{src.length}× TƏKRAR</b>
+                  <span className="mono flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-fg"><Cpu size={12} className="shrink-0 text-critical" aria-hidden="true" /> {machine}</span>
+                  <b className="mono shrink-0 rounded bg-critical px-1.5 py-0.5 text-[10px] font-bold text-white">{src.length}× TƏKRAR</b>
                 </div>
-                <span className="mono flex min-w-0 flex-wrap items-center gap-x-1 text-[11px] leading-relaxed text-red-200">
+                <span className="mono flex min-w-0 flex-wrap items-center gap-x-1 text-[11px] leading-relaxed text-critical/80">
                   {src.map((citation, index) => <span key={citation} className="whitespace-nowrap">{citation}{index < src.length - 1 ? ',' : ''}</span>)}
                   <ArrowRight size={11} aria-hidden="true" />
                 </span>
@@ -79,8 +79,8 @@ export default function HistoryViewer({ history, highlight }) {
                   const normal = it.severity === 'green'
                   const t = TONE[SEV_TONE[it.severity] || 'neutral']
                   return (
-                    <span key={i} className={`pill mono px-2 py-0.5 text-[11px] ${normal ? 'border-white/10 bg-white/[0.03] text-zinc-400' : `${t.border} ${t.bg} ${t.text}`}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${normal ? 'bg-emerald-500/70' : t.dot}`} /> {it.machine}
+                    <span key={i} className={`pill mono px-2 py-0.5 text-[11px] ${normal ? 'border-line bg-surface-2 text-muted' : `${t.border} ${t.bg} ${t.text}`}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${normal ? 'bg-success' : t.dot}`} /> {it.machine}
                     </span>
                   )
                 })}

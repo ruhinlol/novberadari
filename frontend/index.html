@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NövbəRadarı — Növbə Təhvil Radarı</title>
+    <script>
+      // Anti-FOUC: default theme is light; apply dark early if the user chose it.
+      try { if (localStorage.getItem('nr-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
