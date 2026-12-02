@@ -23,3 +23,4 @@ Format: `[Time | Agent] What changed | Files | Next notes`
 [2026-12-02 15:26 | Codex] Added config-driven factory metadata and downtime ROI tickets, editable escaped handover act, on-prem LLM routing, and clearer landing labels | backend/, data/shifts_memory*.json, frontend/ | Verified: 9/9 backend tests, frontend build, health OK on :5050.
 [2026-12-02 | Codex] Applied ISA-101 risk hierarchy and recurring-risk scan styling | frontend/src/components/PriorityDashboard.jsx, frontend/src/components/HistoryViewer.jsx | Build passed; no UI automation.
 [2026-12-02 | Codex] Split recurring-risk machine and citations into non-overlapping rows | frontend/src/components/HistoryViewer.jsx | Build passed.
+[2026-12-02 | Codex] Added Vercel FastAPI entrypoint and writable /tmp memory bootstrap; configured frontend build and API/SPA rewrites | backend/memory.py, api/index.py, requirements.txt, vercel.json | Verified 9 tests, VERCEL temp-data copy, backend/.env gitignore.

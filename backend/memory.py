@@ -3,10 +3,44 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(os.getenv("NOBVERADARI_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
+SOURCE_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+_DATA_FILES = ("shifts_memory.json", "shifts_memory.md", "shifts_memory.seed.json", "presets.json")
+
+
+def _directory_is_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".write-check-", delete=True):
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_data_dir() -> Path:
+    configured = os.getenv("NOBVERADARI_DATA_DIR")
+    if configured:
+        target = Path(configured)
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+    if not os.getenv("VERCEL") and _directory_is_writable(SOURCE_DATA_DIR):
+        return SOURCE_DATA_DIR
+
+    target = Path(tempfile.gettempdir()) / "novberadari_data"
+    target.mkdir(parents=True, exist_ok=True)
+    for name in _DATA_FILES:
+        source, destination = SOURCE_DATA_DIR / name, target / name
+        if source.exists() and not destination.exists():
+            shutil.copy2(source, destination)
+    return target
+
+
+DATA_DIR = _resolve_data_dir()
 JSON_PATH = DATA_DIR / "shifts_memory.json"
 MD_PATH = DATA_DIR / "shifts_memory.md"
 SEED_PATH = DATA_DIR / "shifts_memory.seed.json"

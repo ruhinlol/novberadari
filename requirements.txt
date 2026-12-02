@@ -1,0 +1,11 @@
+# Pinned to minimums that ship prebuilt wheels for Python 3.13/3.14 (no Rust/C toolchain needed).
+# Plain uvicorn (not uvicorn[standard]) avoids compiling watchfiles/httptools/uvloop.
+fastapi>=0.118
+uvicorn>=0.34
+pydantic>=2.12
+python-dotenv>=1.0.1
+
+# Optional LLM providers — install only the one you use (offline fallback works without any):
+# google-generativeai>=0.8.3
+# openai>=1.58.1
+# anthropic>=0.42.0
