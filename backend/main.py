@@ -1,4 +1,4 @@
-"""NövbəRadarı — FastAPI app (CORS enabled, port 8000)."""
+"""NövbəRadarı — FastAPI app (CORS enabled, port 8080)."""
 from __future__ import annotations
 
 from typing import Any

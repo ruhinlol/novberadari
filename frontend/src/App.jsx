@@ -42,7 +42,7 @@ export default function App() {
       })
       setResult(res)
     } catch (e) {
-      setError('Backend ilə əlaqə yoxdur. Backend işləyirmi? (port 8000)')
+      setError('Backend ilə əlaqə yoxdur. Backend işləyirmi? (port 8080)')
     } finally {
       setLoading(false)
     }
