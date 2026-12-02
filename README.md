@@ -6,22 +6,24 @@ against past-shift memory, auto-escalates recurring temporary fixes, and asks a
 clarifying question when a detail is missing — then the incoming operator signs off.
 
 - **Site:** AzPolimer İstehsalat — Xətt №2 · **Machines:** Ekstruder-02, Kəsici Blok-01, Kompressor-03
-- **Stack:** FastAPI (8080) · React + Vite + Tailwind (5173) · readable JSON+MD memory in `data/`
+- **Stack:** FastAPI (5050) · React + Vite + Tailwind (5173, proxies `/api`→5050) · readable JSON+MD memory in `data/`
 - **LLM:** Gemini / OpenAI / Anthropic via `backend/.env`, with a deterministic **Offline Fallback** so the demo always works.
 
 ## Run locally (two terminals)
 
 **Backend** (from repo root):
 ```bash
-backend/.venv/Scripts/python -m uvicorn main:app --app-dir backend --port 8080 --reload
+backend/.venv/Scripts/python -m uvicorn main:app --app-dir backend --port 5050
 ```
+> ⚠️ On Windows do **not** add `--reload` — uvicorn's reloader triggers `WinError 10013`
+> (socket access forbidden). Run without it; restart manually after backend edits.
 
 **Frontend** (from repo root):
 ```bash
 npm --prefix frontend run dev
 ```
 
-Then open **http://localhost:5173**.
+Then open **http://localhost:5173** (Vite proxies `/api/*` to the backend on 5050).
 
 ### First-time setup
 ```bash

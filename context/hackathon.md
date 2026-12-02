@@ -5,7 +5,7 @@
 Problem: when a factory shift changes, critical details (temporary fixes, pending part orders, recurring faults) get lost between the outgoing and incoming operator. NövbəRadarı captures the raw handover note, structures it, cross-checks it against past-shift memory, and refuses to let a recurring/unresolved risk slip through silently.
 
 ## Tech Stack (locked)
-- **Backend:** Python + FastAPI — CORS enabled, port **8080**.
+- **Backend:** Python + FastAPI — CORS enabled, port **5050** (start without `--reload` on Windows; the reloader hits WinError 10013). Vite dev server proxies `/api/*` to it.
 - **Frontend:** React + Vite + Tailwind — port **5173**, 100% Azerbaijani UI, high-contrast industrial control-room design (`ui-ux-pro-max` skill).
 - **Data / Memory:** readable **JSON + Markdown** files in `data/`:
   - `data/shifts_memory.json` — machine-readable shift memory (source of truth).

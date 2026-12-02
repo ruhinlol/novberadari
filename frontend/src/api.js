@@ -1,4 +1,6 @@
-const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
+// Empty default → same-origin; the Vite dev server proxies /api/* to the backend
+// (see vite.config.js). Set VITE_API_BASE only to bypass the proxy.
+const BASE = import.meta.env.VITE_API_BASE || ''
 
 async function req(path, options) {
   const res = await fetch(`${BASE}${path}`, {

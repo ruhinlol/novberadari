@@ -31,7 +31,7 @@
   - Update `Current Status` and add any new endpoint/schema under `API / Data Contracts` in 2-3 bullet points when applicable.
 
 ## 5. Tech Stack
-- **Backend:** Python + FastAPI (CORS enabled, port 8080).
+- **Backend:** Python + FastAPI (CORS enabled, port 5050). Start WITHOUT `--reload` on Windows — the reloader triggers WinError 10013.
 - **Frontend:** React + Vite + Tailwind (port 5173), 100% Azerbaijani UI.
 - **Data / Memory:** Human-readable JSON + Markdown files in `data/` (`shifts_memory.json` + mirror `shifts_memory.md`).
 - **AI / Agent:** 2-agent pipeline (Təhvil Hazırlayıcı + Readonly Audit & Risk Radarı). Pluggable LLM via `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, with a deterministic **offline fallback** so the demo always works.
