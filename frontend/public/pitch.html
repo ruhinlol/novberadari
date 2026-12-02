@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="NövbəRadarı — Sənaye 4.0 Hakatonu 2026 keynote pitch (Çağırış 01, 4SİM)." />
+    <title>NövbəRadarı — Pitch · Sənaye 4.0 Hakatonu 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ===== Design tokens — mirror of frontend/src/index.css (dark OLED + ISA-101) ===== */
+      :root {
+        --bg: 5 8 15;            /* #05080F */
+        --bg-2: 11 17 32;        /* #0B1120 */
+        --surface-1: 11 16 25;
+        --surface-2: 17 24 38;
+        --surface-3: 23 33 51;
+        --line: 28 37 52;
+        --line-strong: 43 58 79;
+        --fg: 242 245 250;
+        --muted: 151 164 184;
+        --faint: 95 110 132;
+        --critical: 251 77 97;   /* ISA-101 red — alarms only */
+        --red-hard: 239 68 68;   /* #EF4444 critical card border */
+        --red-deep: 220 38 38;   /* #DC2626 */
+        --warn: 246 181 60;      /* amber — watch/clarify */
+        --success: 54 211 153;   /* emerald — live verified */
+        --active: 72 185 240;    /* cyan — AI pipeline flow */
+        --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
+        --font-sans: Inter, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; width: 100%; overflow: hidden; }
+      body {
+        background:
+          radial-gradient(1200px 620px at 80% -10%, rgba(72, 185, 240, 0.07), transparent 60%),
+          radial-gradient(900px 520px at -5% 0%, rgba(54, 211, 153, 0.045), transparent 55%),
+          radial-gradient(1000px 700px at 50% 120%, rgba(72, 185, 240, 0.04), transparent 60%),
+          rgb(var(--bg));
+        color: rgb(var(--fg));
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        cursor: default;
+      }
+
+      /* ===== Scaled 16:9 stage — guarantees zero-scroll on any projector ===== */
+      #viewport {
+        position: fixed; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+      }
+      #stage {
+        position: relative;
+        width: 1600px; height: 900px;
+        transform-origin: center center;
+        flex: 0 0 auto;
+      }
+
+      /* Faint engineering grid behind every slide */
+      #stage::before {
+        content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+        background-size: 56px 56px;
+        mask-image: radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%);
+      }
+
+      /* ===== Slides ===== */
+      .slide {
+        position: absolute; inset: 0; z-index: 1;
+        padding: 68px 84px 96px;
+        opacity: 0; transform: translateX(60px);
+        transition: opacity 0.55s cubic-bezier(0.22, 0.7, 0.2, 1),
+          transform 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+        pointer-events: none;
+        display: flex; flex-direction: column;
+      }
+      .slide.left  { transform: translateX(-60px); opacity: 0; }
+      .slide.right { transform: translateX(60px);  opacity: 0; }
+      .slide.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
+
+      /* Staggered element entrance (re-fires on each activation) */
+      .r { opacity: 0; transform: translateY(18px); }
+      .slide.active .r {
+        opacity: 1; transform: none;
+        transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+        transition-delay: calc(var(--i, 0) * 65ms + 120ms);
+      }
+
+      /* ===== Shared atoms ===== */
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 14px; font-weight: 600; letter-spacing: 0.26em;
+        color: rgb(var(--active)); text-transform: uppercase;
+        display: inline-flex; align-items: center; gap: 12px;
+      }
+      .eyebrow .bar { width: 34px; height: 2px; background: rgb(var(--active)); border-radius: 2px; display: inline-block; }
+      .kicker {
+        font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+        letter-spacing: 0.22em; text-transform: uppercase; color: rgb(var(--faint));
+      }
+      .title {
+        font-family: var(--font-display); font-weight: 700; color: rgb(var(--fg));
+        letter-spacing: -0.02em; line-height: 1.04;
+      }
+      .mono { font-family: var(--font-mono); letter-spacing: -0.01em; }
+      .muted { color: rgb(var(--muted)); }
+      .faint { color: rgb(var(--faint)); }
+
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        border: 1px solid rgb(var(--line)); border-radius: 999px;
+        padding: 6px 13px; font-size: 13px; font-weight: 600;
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .pill .ic { opacity: 0.95; }
+      .pill-active  { border-color: rgb(var(--active) / 0.45);  background: rgb(var(--active) / 0.1);  color: rgb(var(--active)); }
+      .pill-success { border-color: rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.1); color: rgb(var(--success)); }
+      .pill-warn    { border-color: rgb(var(--warn) / 0.45);    background: rgb(var(--warn) / 0.1);    color: rgb(var(--warn)); }
+      .pill-critical{ border-color: rgb(var(--critical) / 0.5); background: rgb(var(--critical) / 0.12); color: rgb(var(--critical)); }
+
+      .panel {
+        border: 1px solid rgb(var(--line)); border-radius: 18px;
+        background: rgb(var(--surface-1));
+        box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 20px 48px -22px rgba(0, 0, 0, 0.7);
+      }
+
+      .ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+      .ic svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+      /* Slide chrome footer */
+      .chrome {
+        position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+        height: 56px; padding: 0 84px;
+        display: flex; align-items: center; gap: 22px;
+      }
+      .progress-track { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgb(var(--line)); overflow: hidden; }
+      .progress-fill {
+        position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px;
+        background: linear-gradient(90deg, rgb(var(--success)), rgb(var(--active)));
+        box-shadow: 0 0 14px -2px rgb(var(--active) / 0.6);
+        transition: width 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+      }
+      .counter { font-family: var(--font-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.08em; }
+      .counter .cur { color: rgb(var(--fg)); }
+      .counter .tot { color: rgb(var(--faint)); }
+      .navbtns { display: flex; gap: 10px; }
+      .navbtn {
+        width: 36px; height: 36px; border-radius: 10px;
+        border: 1px solid rgb(var(--line)); background: rgb(var(--surface-2));
+        color: rgb(var(--muted)); display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.15s ease;
+      }
+      .navbtn:hover { border-color: rgb(var(--line-strong)); background: rgb(var(--surface-3)); color: rgb(var(--fg)); }
+      .navbtn:active { transform: translateY(1px); }
+      .brandchip { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0.12em; color: rgb(var(--muted)); }
+      .brandchip .dot { width: 8px; height: 8px; border-radius: 999px; background: rgb(var(--success)); box-shadow: 0 0 10px 1px rgb(var(--success) / 0.7); }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex; align-items: center; gap: 9px;
+        border-radius: 12px; padding: 12px 20px; font-size: 15px; font-weight: 700;
+        font-family: var(--font-sans); cursor: pointer; text-decoration: none;
+        border: 1px solid transparent; transition: all 0.15s ease;
+      }
+      .btn-primary { background: rgb(var(--active)); color: rgb(var(--bg)); box-shadow: 0 0 0 1px rgb(var(--active) / 0.35), 0 0 28px -6px rgb(var(--active) / 0.55); }
+      .btn-primary:hover { filter: brightness(1.1); }
+      .btn-ghost { background: rgb(var(--surface-2)); color: rgb(var(--fg)); border-color: rgb(var(--line)); }
+      .btn-ghost:hover { border-color: rgb(var(--line-strong)); background: rgb(var(--surface-3)); }
+
+      /* ===== Slide 1 — radar visual ===== */
+      .radar-wrap { position: relative; width: 480px; height: 480px; }
+      .radar-ring { position: absolute; border: 1px solid rgb(var(--active) / 0.18); border-radius: 999px; inset: 0; }
+      .radar-cross { position: absolute; background: rgb(var(--active) / 0.14); }
+      .radar-sweep {
+        position: absolute; inset: 0; border-radius: 999px;
+        background: conic-gradient(from 0deg, rgb(var(--active) / 0) 0deg, rgb(var(--active) / 0) 300deg, rgb(var(--active) / 0.32) 355deg, rgb(var(--active) / 0.55) 360deg);
+        -webkit-mask: radial-gradient(circle, transparent 0, #000 1px); mask: radial-gradient(circle, transparent 0, #000 1px);
+        animation: radar-spin 4.2s linear infinite;
+      }
+      @keyframes radar-spin { to { transform: rotate(360deg); } }
+      .blip { position: absolute; width: 11px; height: 11px; border-radius: 999px; transform: translate(-50%, -50%); }
+      .blip::after { content: ""; position: absolute; inset: -6px; border-radius: 999px; border: 1px solid currentColor; opacity: 0; animation: blip-pulse 2.6s ease-out infinite; }
+      @keyframes blip-pulse { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+
+      /* ===== Pipeline (slide 3) ===== */
+      .flow-line { stroke: rgb(var(--line-strong)); stroke-width: 2.5; stroke-dasharray: 7 7; animation: flow-dash 0.75s linear infinite; }
+      @keyframes flow-dash { to { stroke-dashoffset: -28; } }
+
+      .node-num { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+
+      /* ISA-101 card replica (slide 5) */
+      .isa-critical {
+        border: 2px solid rgb(var(--red-hard) / 0.85);
+        background: rgba(69, 10, 10, 0.72);
+        box-shadow: 0 0 34px rgba(239, 68, 68, 0.2);
+      }
+      .isa-crit-badge { background: rgb(var(--red-deep)); border: 1px solid rgb(var(--red-deep)); color: #fff; }
+      .pulse-crit { animation: pulse-crit 1.9s ease-out infinite; }
+      @keyframes pulse-crit { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--red-hard) / 0.5); } 70% { box-shadow: 0 0 0 12px rgb(var(--red-hard) / 0); } }
+
+      /* table */
+      .ctable { width: 100%; border-collapse: separate; border-spacing: 0; }
+      .ctable th, .ctable td { text-align: left; padding: 16px 20px; border-bottom: 1px solid rgb(var(--line)); }
+      .ctable thead th { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--faint)); font-weight: 600; }
+      .ctable tbody tr:last-child td { border-bottom: none; }
+
+      .flash-live {
+        display: inline-flex; align-items: center; gap: 7px;
+        animation: live-breathe 2.4s ease-in-out infinite;
+      }
+      @keyframes live-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+      .hint {
+        position: absolute; right: 84px; bottom: 70px; z-index: 30;
+        font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em;
+        color: rgb(var(--faint)); display: flex; align-items: center; gap: 10px;
+        opacity: 0.8; transition: opacity 0.4s ease;
+      }
+      .hint .key { border: 1px solid rgb(var(--line)); border-radius: 6px; padding: 2px 7px; color: rgb(var(--muted)); background: rgb(var(--surface-2)); }
+      #viewport.touched .hint { opacity: 0; }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="stage">
+        <!-- ============================= SLIDE 1 — COVER ============================= -->
+        <section class="slide" data-slide="1">
+          <div style="display: flex; align-items: center; height: 100%; gap: 40px;">
+            <!-- Left: text -->
+            <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 880px;">
+              <div class="eyebrow r" style="--i: 0;">
+                <span class="bar"></span>SƏNAYE 4.0 HAKATONU 2026&nbsp;&nbsp;/&nbsp;&nbsp;4SİM&nbsp;&nbsp;/&nbsp;&nbsp;ÇAĞIRIŞ 01
+              </div>
+
+              <div class="r" style="--i: 1; display: flex; align-items: center; gap: 20px; margin-top: 30px;">
+                <span class="ic" data-i="radar" data-size="60" style="color: rgb(var(--active));"></span>
+                <h1 class="title" style="font-size: 132px; margin: 0;">
+                  Növbə<span style="color: rgb(var(--active));">Radarı</span>
+                </h1>
+              </div>
+
+              <p class="r" style="--i: 2; font-family: var(--font-display); font-size: 30px; line-height: 1.32; color: rgb(var(--fg)); margin-top: 26px; font-weight: 500; max-width: 760px;">
+                Növbə dəyişəndə heç bir kritik risk itməsin —
+                <span class="muted">iki-agentli sənaye təhvil sistemi.</span>
+              </p>
+
+              <div class="r" style="--i: 3; display: flex; gap: 12px; margin-top: 34px;">
+                <span class="pill pill-success"><span class="ic flash-live" data-i="radio" data-size="15"></span> Canlı Gemini 2.5 Flash + STT</span>
+                <span class="pill pill-active"><span class="ic" data-i="git-branch" data-size="15"></span> 2 Agent · İcra + Audit</span>
+                <span class="pill pill-warn"><span class="ic" data-i="shield-check" data-size="15"></span> Lokal On-Premise rejim</span>
+              </div>
+
+              <div class="r" style="--i: 4; display: flex; align-items: center; gap: 22px; margin-top: 52px; color: rgb(var(--faint)); font-family: var(--font-mono); font-size: 14.5px; letter-spacing: 0.04em;">
+                <span style="display: inline-flex; align-items: center; gap: 8px;"><span class="ic" data-i="factory" data-size="16"></span> AzPolimer İstehsalat · Xətt №2</span>
+                <span style="width: 1px; height: 15px; background: rgb(var(--line-strong));"></span>
+                <span style="display: inline-flex; align-items: center; gap: 8px;"><span class="ic" data-i="user" data-size="16"></span> Ruhin Bayramlı</span>
+                <span style="width: 1px; height: 15px; background: rgb(var(--line-strong));"></span>
+                <span style="display: inline-flex; align-items: center; gap: 8px;"><span class="ic" data-i="map-pin" data-size="16"></span> Bakı · 2 Dekabr 2026</span>
+              </div>
+            </div>
+
+            <!-- Right: animated radar -->
+            <div class="r" style="--i: 2; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;">
+              <div class="radar-wrap">
+                <div class="radar-ring" style="inset: 0;"></div>
+                <div class="radar-ring" style="inset: 80px;"></div>
+                <div class="radar-ring" style="inset: 160px;"></div>
+                <div class="radar-ring" style="inset: 215px; border-color: rgb(var(--active) / 0.32);"></div>
+                <div class="radar-cross" style="left: 50%; top: 0; bottom: 0; width: 1px;"></div>
+                <div class="radar-cross" style="top: 50%; left: 0; right: 0; height: 1px;"></div>
+                <div class="radar-sweep"></div>
+                <!-- blips -->
+                <div class="blip" style="left: 68%; top: 34%; background: rgb(var(--critical)); color: rgb(var(--critical)); box-shadow: 0 0 14px 2px rgb(var(--critical) / 0.8);"></div>
+                <div class="blip" style="left: 38%; top: 62%; background: rgb(var(--warn)); color: rgb(var(--warn)); box-shadow: 0 0 12px 2px rgb(var(--warn) / 0.7);"></div>
+                <div class="blip" style="left: 60%; top: 70%; background: rgb(var(--success)); color: rgb(var(--success)); box-shadow: 0 0 12px 2px rgb(var(--success) / 0.6);"></div>
+                <div class="blip" style="left: 30%; top: 32%; width: 8px; height: 8px; background: rgb(var(--active)); color: rgb(var(--active)); box-shadow: 0 0 10px 2px rgb(var(--active) / 0.6);"></div>
+                <!-- center hub -->
+                <div style="position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 999px; transform: translate(-50%, -50%); background: rgb(var(--active)); box-shadow: 0 0 22px 4px rgb(var(--active) / 0.7);"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 2 — PROBLEM vs SOLUTION ===================== -->
+        <section class="slide" data-slide="2">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">PROBLEM&nbsp;→&nbsp;HƏLL</span>
+            <h2 class="title" style="font-size: 50px; margin-top: 12px; max-width: 1200px;">
+              Şifahi təhvildə itən <span style="color: rgb(var(--critical));">“kiçik”</span> nasazlıq xətti dayandırır
+            </h2>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 34px; flex: 1; min-height: 0;">
+            <!-- LEFT: current reality -->
+            <div class="panel r" style="--i: 1; border-color: rgb(var(--critical) / 0.4); background: linear-gradient(180deg, rgba(69, 10, 10, 0.4), rgb(var(--surface-1))); padding: 30px 32px; display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <span class="ic" data-i="message-square" data-size="22" style="color: rgb(var(--critical));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 23px; font-weight: 600; color: rgb(var(--fg));">Mövcud reallıq: Şifahi / WhatsApp</h3>
+              </div>
+              <div style="height: 1px; background: rgb(var(--critical) / 0.25); margin: 22px 0 6px;"></div>
+
+              <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 16px; flex: 1;">
+                <div style="display: flex; gap: 15px; align-items: flex-start;">
+                  <span class="mono" style="flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.4); background: rgb(var(--critical) / 0.1);">×3</span>
+                  <p style="font-size: 18.5px; line-height: 1.5; color: rgb(var(--fg));">3 növbə ard-arda <span class="mono" style="color: rgb(var(--critical));">“müvəqqəti yağlandı”</span> deyilib ötürülən eyni nasazlıq.</p>
+                </div>
+                <div style="display: flex; gap: 15px; align-items: flex-start;">
+                  <span class="ic" style="flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.4); background: rgb(var(--critical) / 0.1);" data-i="help-circle" data-size="17"></span>
+                  <p style="font-size: 18.5px; line-height: 1.5; color: rgb(var(--fg));">Əskik hissə və sifariş detalı heç kim tərəfindən <span style="color: rgb(var(--critical));">soruşulmur</span>.</p>
+                </div>
+                <div style="display: flex; gap: 15px; align-items: flex-start;">
+                  <span class="ic" style="flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.4); background: rgb(var(--critical) / 0.1);" data-i="file-text" data-size="17"></span>
+                  <p style="font-size: 18.5px; line-height: 1.5; color: rgb(var(--fg));">Yeni operator uzun yazışmanı <span style="color: rgb(var(--critical));">oxumur</span> — kontekst itir.</p>
+                </div>
+              </div>
+
+              <div style="margin-top: 20px; border: 1px solid rgb(var(--critical) / 0.5); border-radius: 14px; background: rgb(var(--critical) / 0.1); padding: 18px 22px; display: flex; align-items: center; gap: 16px;">
+                <span class="ic" data-i="alert-triangle" data-size="30" style="color: rgb(var(--critical));"></span>
+                <div>
+                  <div class="mono" style="font-size: 32px; font-weight: 700; color: rgb(var(--critical)); line-height: 1;">4 saatlıq</div>
+                  <div style="font-size: 15px; color: rgb(var(--muted)); margin-top: 3px;">qəfil xətt dayanması · ~4 000 AZN itki</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: with NövbəRadarı -->
+            <div class="panel r" style="--i: 2; border-color: rgb(var(--success) / 0.4); background: linear-gradient(180deg, rgba(5, 46, 35, 0.4), rgb(var(--surface-1))); padding: 30px 32px; display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <span class="ic" data-i="radar" data-size="22" style="color: rgb(var(--success));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 23px; font-weight: 600; color: rgb(var(--fg));">NövbəRadarı ilə</h3>
+              </div>
+              <div style="height: 1px; background: rgb(var(--success) / 0.25); margin: 22px 0 6px;"></div>
+
+              <!-- mini flow -->
+              <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 16px; flex: 1;">
+                <div style="display: flex; gap: 15px; align-items: center;">
+                  <span class="ic" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; color: rgb(var(--active)); border: 1px solid rgb(var(--active) / 0.45); background: rgb(var(--active) / 0.1);" data-i="mic" data-size="22"></span>
+                  <p style="font-size: 18.5px; line-height: 1.45; color: rgb(var(--fg));"><span class="mono" style="color: rgb(var(--active)); font-weight: 600;">15 san</span> az-AZ səsli / mətnli qeyd</p>
+                </div>
+                <div style="padding-left: 21px;"><span class="ic" data-i="arrow-down" data-size="18" style="color: rgb(var(--faint));"></span></div>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                  <span class="ic" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; color: rgb(var(--success)); border: 1px solid rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.1);" data-i="git-branch" data-size="22"></span>
+                  <p style="font-size: 18.5px; line-height: 1.45; color: rgb(var(--fg));">2-agentli audit — icra + <span style="color: rgb(var(--success));">yalnız-oxu yoxlama</span></p>
+                </div>
+                <div style="padding-left: 21px;"><span class="ic" data-i="arrow-down" data-size="18" style="color: rgb(var(--faint));"></span></div>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                  <span class="ic" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.45); background: rgb(var(--critical) / 0.1);" data-i="shield-alert" data-size="22"></span>
+                  <p style="font-size: 18.5px; line-height: 1.45; color: rgb(var(--fg));"><span class="mono" style="color: rgb(var(--critical)); font-weight: 600;">3-cü təkrarda</span> avtomatik Kritik Eskalasiya</p>
+                </div>
+              </div>
+
+              <div style="margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
+                <span class="pill pill-critical"><span class="ic" data-i="shield-alert" data-size="15"></span> Kritik Eskalasiya</span>
+                <span class="pill pill-warn"><span class="ic" data-i="wrench" data-size="15"></span> Təmir Bileti</span>
+                <span class="pill pill-success"><span class="ic" data-i="user-check" data-size="15"></span> İnsan Təsdiqi</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 3 — 2-AGENT ARCHITECTURE ===================== -->
+        <section class="slide" data-slide="3">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">MEMARLIQ</span>
+            <h2 class="title" style="font-size: 50px; margin-top: 12px;">
+              İki-agentli memarlıq: <span class="muted">icra və yoxlama ayrıdır</span>
+            </h2>
+          </div>
+
+          <!-- Pipeline -->
+          <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0;">
+            <div style="display: grid; grid-template-columns: 1fr 64px 1fr 64px 1fr 64px 1fr; align-items: stretch; gap: 0; margin: 10px 0;">
+              <!-- Node 1 -->
+              <div class="panel r" style="--i: 1; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; border-color: rgb(var(--active) / 0.3);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="ic" style="width: 52px; height: 52px; border-radius: 13px; color: rgb(var(--active)); border: 1px solid rgb(var(--active) / 0.45); background: rgb(var(--active) / 0.1);" data-i="mic" data-size="26"></span>
+                  <span class="node-num" style="color: rgb(var(--faint));">01</span>
+                </div>
+                <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.2;">Səs / Mətn Girişi</h3>
+                <p style="font-size: 14.5px; line-height: 1.45; color: rgb(var(--muted));">Operatorun qeydi — mikrofon və ya mətn.</p>
+                <span class="pill pill-active mono" style="font-size: 12px; align-self: flex-start;">Gemini 2.5 Flash STT · az-AZ</span>
+              </div>
+              <div class="r" style="--i: 2; display: flex; align-items: center; justify-content: center;">
+                <svg width="64" height="24" viewBox="0 0 64 24"><line class="flow-line" x1="4" y1="12" x2="52" y2="12" /><path d="M50 6 L60 12 L50 18" fill="none" stroke="rgb(var(--line-strong))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </div>
+              <!-- Node 2 -->
+              <div class="panel r" style="--i: 3; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; border-color: rgb(var(--active) / 0.5); box-shadow: 0 0 0 1px rgb(var(--active) / 0.25), 0 0 32px -10px rgb(var(--active) / 0.5);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="ic" style="width: 52px; height: 52px; border-radius: 13px; color: rgb(var(--active)); border: 1px solid rgb(var(--active) / 0.45); background: rgb(var(--active) / 0.1);" data-i="clipboard-list" data-size="26"></span>
+                  <span class="node-num" style="color: rgb(var(--active));">AGENT 1</span>
+                </div>
+                <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.2;">Təhvil Hazırlayıcı</h3>
+                <p style="font-size: 14.5px; line-height: 1.45; color: rgb(var(--muted));">Qeydi strukturlaşdırır və akt layihəsini qurur.</p>
+                <span class="pill pill-active mono" style="font-size: 12px; align-self: flex-start;"><span class="ic" data-i="list-tree" data-size="13"></span> çıxarış + akt</span>
+              </div>
+              <div class="r" style="--i: 4; display: flex; align-items: center; justify-content: center;">
+                <svg width="64" height="24" viewBox="0 0 64 24"><line class="flow-line" x1="4" y1="12" x2="52" y2="12" /><path d="M50 6 L60 12 L50 18" fill="none" stroke="rgb(var(--line-strong))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </div>
+              <!-- Node 3 -->
+              <div class="panel r" style="--i: 5; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; border-color: rgb(var(--success) / 0.5); box-shadow: 0 0 0 1px rgb(var(--success) / 0.25), 0 0 32px -10px rgb(var(--success) / 0.45);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="ic" style="width: 52px; height: 52px; border-radius: 13px; color: rgb(var(--success)); border: 1px solid rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.1);" data-i="radar" data-size="26"></span>
+                  <span class="pill" style="font-size: 11px; padding: 4px 9px; gap: 5px; color: rgb(var(--muted)); border-color: rgb(var(--line));"><span class="ic" data-i="lock" data-size="11"></span> Yalnız oxu</span>
+                </div>
+                <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.2;">Audit & Risk Radarı</h3>
+                <p style="font-size: 14.5px; line-height: 1.45; color: rgb(var(--muted));">JSON/MD yaddaşı auditlər, təkrarı tutur, əskik detalı soruşur.</p>
+                <span class="pill pill-success mono" style="font-size: 12px; align-self: flex-start;"><span class="ic" data-i="database" data-size="13"></span> təkrar + tamlıq qapısı</span>
+              </div>
+              <div class="r" style="--i: 6; display: flex; align-items: center; justify-content: center;">
+                <svg width="64" height="24" viewBox="0 0 64 24"><line class="flow-line" x1="4" y1="12" x2="52" y2="12" /><path d="M50 6 L60 12 L50 18" fill="none" stroke="rgb(var(--line-strong))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </div>
+              <!-- Node 4 -->
+              <div class="panel r" style="--i: 7; padding: 26px 24px; display: flex; flex-direction: column; gap: 14px; border-color: rgb(var(--warn) / 0.35);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="ic" style="width: 52px; height: 52px; border-radius: 13px; color: rgb(var(--warn)); border: 1px solid rgb(var(--warn) / 0.45); background: rgb(var(--warn) / 0.1);" data-i="user-check" data-size="26"></span>
+                  <span class="node-num" style="color: rgb(var(--faint));">04</span>
+                </div>
+                <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.2;">İnsan Təsdiqi & Redaktə</h3>
+                <p style="font-size: 14.5px; line-height: 1.45; color: rgb(var(--muted));">Operator aktı təsdiqləyir — yaddaşa düşür.</p>
+                <span class="pill pill-warn mono" style="font-size: 12px; align-self: flex-start;"><span class="ic" data-i="check-circle" data-size="13"></span> Növbə #104 yazıldı</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- reliability pills -->
+          <div class="r" style="--i: 8; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-top: 6px;">
+            <div class="panel" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-color: rgb(var(--success) / 0.3);">
+              <span class="ic" data-i="cloud" data-size="22" style="color: rgb(var(--success));"></span>
+              <div><div style="font-size: 15.5px; font-weight: 600;">Canlı Bulud</div><div class="mono" style="font-size: 12.5px; color: rgb(var(--muted));">Gemini 2.5 Flash + STT</div></div>
+            </div>
+            <div class="panel" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-color: rgb(var(--active) / 0.3);">
+              <span class="ic" data-i="server" data-size="22" style="color: rgb(var(--active));"></span>
+              <div><div style="font-size: 15.5px; font-weight: 600;">Lokal On-Premise</div><div class="mono" style="font-size: 12.5px; color: rgb(var(--muted));">Ollama / vLLM · 0 data çıxışı</div></div>
+            </div>
+            <div class="panel" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-color: rgb(var(--warn) / 0.3);">
+              <span class="ic" data-i="wifi-off" data-size="22" style="color: rgb(var(--warn));"></span>
+              <div><div style="font-size: 15.5px; font-weight: 600;">Avtomatik Offline Ehtiyat</div><div class="mono" style="font-size: 12.5px; color: rgb(var(--muted));">deterministik fallback</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 4 — LIVE SHOWCASE 1 ===================== -->
+        <section class="slide" data-slide="4">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">CANLI MƏHSUL · 1/2</span>
+            <h2 class="title" style="font-size: 48px; margin-top: 12px;">
+              Girişdən aydınlaşdırma qapısına qədər <span class="muted">görünən proses</span>
+            </h2>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-top: 30px; flex: 1; min-height: 0;">
+            <!-- Mock 1: input + memory -->
+            <div class="panel r" style="--i: 1; display: flex; flex-direction: column; overflow: hidden;">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid rgb(var(--line));">
+                <span class="mono" style="width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: rgb(var(--active)); background: rgb(var(--active) / 0.12); border: 1px solid rgb(var(--active) / 0.4);">01</span>
+                <span style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">Daxiletmə + Növbə Yaddaşı</span>
+              </div>
+              <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1;">
+                <div style="border: 1px solid rgb(var(--line)); border-radius: 12px; background: rgb(var(--surface-2)); padding: 14px;">
+                  <div style="display: flex; align-items: center; gap: 8px; color: rgb(var(--active)); font-size: 12px; font-weight: 600;"><span class="ic" data-i="mic" data-size="14"></span> Səsli qeyd · az-AZ</div>
+                  <p style="font-size: 14px; line-height: 1.5; color: rgb(var(--fg)); margin-top: 10px;">“Ekstruder-02-də titrəyiş var, yenə müvəqqəti yağladım, növbəti növbə baxsın...”</p>
+                  <div style="display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 12px;">
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 40%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 80%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 55%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 100%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 65%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 35%;"></span>
+                    <span style="width: 4px; background: rgb(var(--active) / 0.7); border-radius: 2px; height: 75%;"></span>
+                  </div>
+                </div>
+                <div style="margin-top: auto;">
+                  <div class="mono" style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--faint)); margin-bottom: 8px;">Növbə Yaddaşı</div>
+                  <div style="border: 1px solid rgb(var(--warn) / 0.45); border-radius: 11px; background: rgb(var(--warn) / 0.08); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;">
+                    <span class="mono" style="font-size: 14px; font-weight: 600; color: rgb(var(--fg));">Ekstruder-02</span>
+                    <span class="pill pill-warn" style="font-size: 11.5px; padding: 4px 10px;"><span class="ic" data-i="repeat" data-size="12"></span> 2× TƏKRAR</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mock 2: agent trace -->
+            <div class="panel r" style="--i: 2; display: flex; flex-direction: column; overflow: hidden;">
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid rgb(var(--line));">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span class="mono" style="width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: rgb(var(--active)); background: rgb(var(--active) / 0.12); border: 1px solid rgb(var(--active) / 0.4);">02</span>
+                  <span style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">2-Agent İzi</span>
+                </div>
+                <span class="pill pill-success" style="font-size: 11px; padding: 4px 9px;"><span class="ic flash-live" data-i="radio" data-size="12"></span> Canlı LLM</span>
+              </div>
+              <div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1;">
+                <div style="display: flex; gap: 10px;">
+                  <span class="ic" style="width: 40px; height: 40px; border-radius: 10px; color: rgb(var(--active)); border: 1px solid rgb(var(--active) / 0.45); background: rgb(var(--active) / 0.1);" data-i="clipboard-list" data-size="20"></span>
+                  <span class="ic" style="width: 40px; height: 40px; border-radius: 10px; color: rgb(var(--success)); border: 1px solid rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.1);" data-i="radar" data-size="20"></span>
+                  <div style="flex: 1; display: flex; align-items: center; justify-content: flex-end;"><span class="mono" style="font-size: 11px; color: rgb(var(--faint));">gemini-2.5-flash</span></div>
+                </div>
+                <div style="border: 1px solid rgb(var(--active) / 0.25); border-radius: 10px; background: rgb(var(--surface-2)); padding: 10px 12px;">
+                  <div style="display: flex; align-items: center; gap: 8px;"><span class="pill pill-active" style="font-size: 10.5px; padding: 3px 8px;">Təhvil Hazırlayıcı</span><span class="mono" style="font-size: 10.5px; color: rgb(var(--faint));">çıxarış</span></div>
+                  <p style="font-size: 12.5px; color: rgb(var(--fg)); margin-top: 6px;">3 avadanlıq, 1 açıq risk çıxarıldı.</p>
+                </div>
+                <div style="border: 1px solid rgb(var(--success) / 0.25); border-radius: 10px; background: rgb(var(--surface-2)); padding: 10px 12px;">
+                  <div style="display: flex; align-items: center; gap: 8px;"><span class="pill pill-success" style="font-size: 10.5px; padding: 3px 8px;">Risk Radarı</span><span class="mono" style="font-size: 10.5px; color: rgb(var(--faint));">təkrarlanma_yoxlaması</span></div>
+                  <p style="font-size: 12.5px; color: rgb(var(--fg)); margin-top: 6px;">Ekstruder-02 → #101, #102-də eyni qeyd tapıldı.</p>
+                </div>
+                <div style="margin-top: auto; display: flex; align-items: center; gap: 8px; border-top: 1px solid rgb(var(--line)); padding-top: 12px;">
+                  <span class="ic" data-i="database" data-size="14" style="color: rgb(var(--success));"></span>
+                  <span class="mono" style="font-size: 11.5px; color: rgb(var(--muted));">3 keçmiş-növbə sorğusu</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mock 3: clarification gate -->
+            <div class="panel r" style="--i: 3; display: flex; flex-direction: column; overflow: hidden; border-color: rgb(var(--warn) / 0.35);">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid rgb(var(--line));">
+                <span class="mono" style="width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: rgb(var(--warn)); background: rgb(var(--warn) / 0.12); border: 1px solid rgb(var(--warn) / 0.4);">03</span>
+                <span style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">Aydınlaşdırma Qapısı</span>
+              </div>
+              <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1;">
+                <div style="display: flex; align-items: center; gap: 9px;">
+                  <span class="ic" data-i="help-circle" data-size="18" style="color: rgb(var(--warn));"></span>
+                  <span class="mono" style="font-size: 13px; font-weight: 600; color: rgb(var(--warn));">Kəsici Blok-01</span>
+                </div>
+                <p style="font-size: 15px; line-height: 1.5; color: rgb(var(--fg));">Kəsici Blok-01 üçün ehtiyat hissə sifarişi verilib?</p>
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px;">
+                  <button style="text-align: left; border: 1px solid rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.08); color: rgb(var(--fg)); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 9px;"><span class="ic" data-i="check-circle" data-size="15" style="color: rgb(var(--success));"></span> Bəli, sifariş verilib</button>
+                  <button style="text-align: left; border: 1px solid rgb(var(--line)); background: rgb(var(--surface-2)); color: rgb(var(--fg)); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 9px;"><span class="ic" data-i="clock" data-size="15" style="color: rgb(var(--warn));"></span> Xeyr, gözləyir</button>
+                </div>
+                <div style="margin-top: auto; font-size: 12px; color: rgb(var(--faint)); display: flex; align-items: center; gap: 7px;"><span class="ic" data-i="sparkles" data-size="13"></span> 1 kliklik cavab — kontekst tamamlanır.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 5 — ISA-101 RISK FOCUS ===================== -->
+        <section class="slide" data-slide="5">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">CANLI MƏHSUL · 2/2 · ISA-101</span>
+            <h2 class="title" style="font-size: 48px; margin-top: 12px;">
+              ISA-101 risk paneli problemi <span style="color: rgb(var(--critical));">0.5 saniyədə</span> göstərir
+            </h2>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 43% 1fr; gap: 34px; margin-top: 30px; flex: 1; min-height: 0;">
+            <!-- LEFT: 3 points + CTA -->
+            <div style="display: flex; flex-direction: column; justify-content: center; gap: 20px;">
+              <div class="r" style="--i: 1; display: flex; gap: 16px; align-items: flex-start;">
+                <span class="ic" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: 13px; color: rgb(var(--success)); border: 1px solid rgb(var(--success) / 0.45); background: rgb(var(--success) / 0.1);" data-i="history" data-size="24"></span>
+                <div>
+                  <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600;">Mənbə istinadı</h3>
+                  <p style="font-size: 15.5px; line-height: 1.5; color: rgb(var(--muted)); margin-top: 4px;">Hər iddia <span class="mono" style="color: rgb(var(--fg));">Növbə #101 · #102</span> qeydlərinə bağlanır — izlənə bilən.</p>
+                </div>
+              </div>
+              <div class="r" style="--i: 2; display: flex; gap: 16px; align-items: flex-start;">
+                <span class="ic" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: 13px; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.45); background: rgb(var(--critical) / 0.1);" data-i="wrench" data-size="24"></span>
+                <div>
+                  <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600;">Avtomatik Təmir Bileti</h3>
+                  <p style="font-size: 15.5px; line-height: 1.5; color: rgb(var(--muted)); margin-top: 4px;"><span class="mono" style="color: rgb(var(--fg));">MT-EKS02</span> · ~4 saat / <span class="mono" style="color: rgb(var(--critical));">~4 000 AZN</span> hipotetik dayanma riski.</p>
+                </div>
+              </div>
+              <div class="r" style="--i: 3; display: flex; gap: 16px; align-items: flex-start;">
+                <span class="ic" style="flex: 0 0 auto; width: 48px; height: 48px; border-radius: 13px; color: rgb(var(--warn)); border: 1px solid rgb(var(--warn) / 0.45); background: rgb(var(--warn) / 0.1);" data-i="user-check" data-size="24"></span>
+                <div>
+                  <h3 style="font-family: var(--font-display); font-size: 20px; font-weight: 600;">İnsan Təsdiqi + Akt Redaktəsi</h3>
+                  <p style="font-size: 15.5px; line-height: 1.5; color: rgb(var(--muted)); margin-top: 4px;">Heç nə avtomatik yazılmır — operator aktı təsdiqləyir və ya düzəldir.</p>
+                </div>
+              </div>
+              <a class="btn btn-primary r" style="--i: 4; align-self: flex-start; margin-top: 8px; font-size: 16px; padding: 14px 24px;" href="/" target="_blank" rel="noopener">
+                <span class="ic" data-i="external-link" data-size="18"></span> Canlı Tətbiqi Aç
+                <span class="ic" data-i="arrow-right" data-size="18"></span>
+              </a>
+            </div>
+
+            <!-- RIGHT: ISA-101 dashboard replica -->
+            <div class="panel r" style="--i: 2; padding: 24px 26px; display: flex; flex-direction: column; min-height: 0;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+                <div style="display: flex; align-items: center; gap: 11px;">
+                  <span class="ic" style="width: 38px; height: 38px; border-radius: 10px; color: rgb(var(--critical)); border: 1px solid rgb(var(--critical) / 0.45); background: rgb(var(--critical) / 0.1);" data-i="shield-alert" data-size="20"></span>
+                  <div>
+                    <div style="font-family: var(--font-display); font-size: 18px; font-weight: 600;">Prioritet paneli</div>
+                    <div style="font-size: 12px; color: rgb(var(--muted));">ISA-101 · risk səviyyəsinə görə</div>
+                  </div>
+                </div>
+                <span class="pill" style="font-size: 11px; padding: 4px 10px; color: rgb(var(--critical)); border-color: rgb(var(--critical) / 0.45); background: rgb(var(--critical) / 0.1);">Kritik · 1</span>
+              </div>
+
+              <!-- Critical card: Ekstruder-02 -->
+              <div class="isa-critical pulse-crit" style="border-radius: 14px; padding: 18px 20px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                  <span class="mono" style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; color: #fff;"><span class="ic" data-i="cpu" data-size="17" style="color: rgb(var(--red-hard));"></span> Ekstruder-02</span>
+                  <span class="isa-crit-badge" style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700;"><span class="ic" data-i="alert-triangle" data-size="13"></span> KRİTİK · TƏCİLİ</span>
+                </div>
+                <h4 style="font-family: var(--font-display); font-size: 18px; font-weight: 600; color: #fff; line-height: 1.3;">Təkrarlanan titrəyiş — 3-cü növbədə eyni nasazlıq</h4>
+                <p style="font-size: 13.5px; line-height: 1.5; color: rgb(var(--muted)); margin-top: 6px;">“Müvəqqəti yağlandı” 3 dəfə — daimi həll tələb olunur, əks halda qəfil dayanma riski.</p>
+                <div style="margin-top: 14px; display: flex; align-items: center; gap: 10px; border: 1px solid rgb(var(--red-hard) / 0.3); background: rgba(69, 10, 10, 0.5); border-radius: 10px; padding: 10px 13px;">
+                  <span class="ic" data-i="wrench" data-size="17" style="color: rgb(var(--red-hard));"></span>
+                  <div style="flex: 1;">
+                    <div style="font-size: 11px; color: rgb(var(--faint)); text-transform: uppercase; letter-spacing: 0.06em;">Avtomatik bilet</div>
+                    <div class="mono" style="font-size: 14px; font-weight: 600; color: #fff;">MT-EKS02 · Texniki Xidmət</div>
+                  </div>
+                  <span class="mono" style="font-size: 13px; font-weight: 700; color: rgb(var(--red-hard));">~4 000 AZN</span>
+                </div>
+                <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                  <span class="pill" style="font-size: 11px; padding: 4px 10px; color: rgb(var(--muted)); border-color: rgb(var(--line-strong)); background: rgb(var(--surface-3));"><span class="ic" data-i="users" data-size="12"></span> Texniki Xidmət</span>
+                  <span class="pill mono" style="font-size: 11px; padding: 4px 10px; color: rgb(var(--red-hard)); border-color: rgb(var(--red-hard) / 0.4); background: rgb(var(--red-hard) / 0.1);"><span class="ic" data-i="history" data-size="12"></span> Mənbə: #101 · #102</span>
+                </div>
+              </div>
+
+              <!-- Muted normal card: Kompressor-03 -->
+              <div style="margin-top: 16px; border: 1px solid rgb(var(--line)); background: rgba(255, 255, 255, 0.02); border-radius: 14px; padding: 16px 20px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="mono" style="display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: rgb(var(--muted));"><span class="ic" data-i="check-circle" data-size="15" style="color: rgb(var(--success) / 0.75);"></span> Kompressor-03</span>
+                  <span class="pill pill-success" style="font-size: 11px; padding: 4px 10px;">Normal</span>
+                </div>
+                <p style="font-size: 13px; line-height: 1.5; color: rgb(var(--faint)); margin-top: 8px;">Təzyiq normada · xüsusi tədbir tələb olunmur.</p>
+              </div>
+
+              <div style="margin-top: auto; padding-top: 14px; display: flex; align-items: center; gap: 8px; color: rgb(var(--faint)); font-size: 11.5px;">
+                <span class="ic" data-i="eye" data-size="13"></span> Göz rahatlığı üçün yalnız kritik element qırmızı — ISA-101 prinsipi.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 6 — COST / PRIVACY / ROI ===================== -->
+        <section class="slide" data-slide="6">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">XƏRC · MƏXFİLİK · ROI</span>
+            <h2 class="title" style="font-size: 46px; margin-top: 12px;">
+              Ayda <span style="color: rgb(var(--success));">~80 AZN</span> xərclə <span style="color: rgb(var(--critical));">~4 000 AZN</span> dayanma riskini önləyir
+            </h2>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.55fr 1fr; gap: 28px; margin-top: 28px; flex: 1; min-height: 0;">
+            <!-- table -->
+            <div class="panel r" style="--i: 1; overflow: hidden; display: flex; flex-direction: column;">
+              <div style="padding: 14px 24px; border-bottom: 1px solid rgb(var(--line)); display: flex; align-items: center; gap: 10px;">
+                <span class="ic" data-i="scale" data-size="18" style="color: rgb(var(--active));"></span>
+                <span style="font-family: var(--font-display); font-size: 16px; font-weight: 600;">1 istehsalat xətti · 90 növbə / ay</span>
+              </div>
+              <table class="ctable" style="flex: 1;">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th><span style="display: inline-flex; align-items: center; gap: 7px; color: rgb(var(--success));"><span class="ic" data-i="cloud" data-size="15"></span> Bulud API</span></th>
+                    <th><span style="display: inline-flex; align-items: center; gap: 7px; color: rgb(var(--active));"><span class="ic" data-i="server" data-size="15"></span> Lokal On-Premise</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="color: rgb(var(--muted)); font-size: 14px;">AI xərci</td>
+                    <td class="mono" style="font-size: 16px; font-weight: 600; color: rgb(var(--fg));">&lt; 2 AZN/ay</td>
+                    <td class="mono" style="font-size: 16px; font-weight: 600; color: rgb(var(--success));">0 AZN/ay</td>
+                  </tr>
+                  <tr>
+                    <td style="color: rgb(var(--muted)); font-size: 14px;">Server</td>
+                    <td class="mono" style="font-size: 16px; font-weight: 600; color: rgb(var(--fg));">~50–80 AZN/ay</td>
+                    <td class="mono" style="font-size: 15px; color: rgb(var(--fg));">Zavodun daxili serveri</td>
+                  </tr>
+                  <tr>
+                    <td style="color: rgb(var(--muted)); font-size: 14px;">Məxfilik</td>
+                    <td style="font-size: 14px; color: rgb(var(--fg));"><span class="pill pill-success" style="font-size: 11.5px; padding: 3px 9px;"><span class="ic" data-i="lock" data-size="12"></span> Şifrəli API</span></td>
+                    <td style="font-size: 14px;"><span class="pill pill-active" style="font-size: 11.5px; padding: 3px 9px;"><span class="ic" data-i="shield-check" data-size="12"></span> 100% lokal · 0 çıxış</span></td>
+                  </tr>
+                  <tr>
+                    <td style="color: rgb(var(--muted)); font-size: 14px;">ERP inteqrasiyası</td>
+                    <td class="mono" style="font-size: 15px; color: rgb(var(--fg));">0 ERP · 1 JSON konfiq</td>
+                    <td class="mono" style="font-size: 15px; color: rgb(var(--fg));">0 ERP · 1 JSON konfiq</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- ROI callout -->
+            <div class="panel r" style="--i: 2; padding: 32px 30px; display: flex; flex-direction: column; justify-content: center; border-color: rgb(var(--success) / 0.4); background: linear-gradient(165deg, rgba(5, 46, 35, 0.4), rgb(var(--surface-1)));">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="ic" data-i="trending-up" data-size="24" style="color: rgb(var(--success));"></span>
+                <span class="mono" style="font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(var(--success));">Hipotetik ROI</span>
+              </div>
+              <div style="font-family: var(--font-display); font-size: 88px; font-weight: 700; line-height: 1; color: rgb(var(--fg)); margin-top: 16px;">~50<span style="color: rgb(var(--success));">×</span></div>
+              <p style="font-size: 17px; line-height: 1.55; color: rgb(var(--muted)); margin-top: 18px;">
+                Ayda cəmi <span style="color: rgb(var(--fg)); font-weight: 600;">1 dəfə 4 saatlıq</span> dayanmanın qarşısı
+                (<span class="mono" style="color: rgb(var(--fg));">~1 000 AZN/saat</span>) =
+                <span class="mono" style="color: rgb(var(--success)); font-weight: 600;">~4 000 AZN/ay</span> potensial qənaət.
+              </p>
+              <div style="margin-top: 20px; display: flex; align-items: center; gap: 10px; border-top: 1px solid rgb(var(--line)); padding-top: 16px; font-size: 13px; color: rgb(var(--faint));">
+                <span class="ic" data-i="info" data-size="15"></span> 2 həftəlik pilotda real data ilə təsdiqlənəcək.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SLIDE 7 — EVIDENCE / LIMITS / CLOSING ===================== -->
+        <section class="slide" data-slide="7">
+          <div class="r" style="--i: 0;">
+            <span class="kicker">SÜBUT · MƏHDUDİYYƏT · NƏTİCƏ</span>
+            <h2 class="title" style="font-size: 50px; margin-top: 12px;">
+              Sabahdan zavod pilotuna <span style="color: rgb(var(--success));">hazırdır</span>
+            </h2>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 22px; margin-top: 26px; flex: 1; min-height: 0;">
+            <!-- ready today -->
+            <div class="panel r" style="--i: 1; padding: 24px 28px; border-color: rgb(var(--success) / 0.3); display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 14px;">
+                <span class="ic" data-i="check-circle" data-size="22" style="color: rgb(var(--success));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 21px; font-weight: 600;">Bu gün hazırdır</h3>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <span class="pill pill-success" style="font-size: 12.5px;">Canlı Gemini + STT</span>
+                <span class="pill pill-success" style="font-size: 12.5px;">2-agentli audit</span>
+                <span class="pill pill-success" style="font-size: 12.5px;">Oxunaqlı JSON/MD yaddaş</span>
+                <span class="pill pill-success" style="font-size: 12.5px;">Akt redaktəsi</span>
+                <span class="pill pill-success" style="font-size: 12.5px;">Lokal LLM adapteri</span>
+              </div>
+            </div>
+
+            <!-- tested -->
+            <div class="panel r" style="--i: 2; padding: 24px 28px; border-color: rgb(var(--active) / 0.3); display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 14px;">
+                <span class="ic" data-i="flask" data-size="22" style="color: rgb(var(--active));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 21px; font-weight: 600;">Test olunub</h3>
+              </div>
+              <div style="display: flex; align-items: center; gap: 18px;">
+                <div style="flex: 0 0 auto; width: 90px; height: 90px; border-radius: 999px; border: 3px solid rgb(var(--success) / 0.45); display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgb(var(--success) / 0.08);">
+                  <span class="mono" style="font-size: 26px; font-weight: 700; color: rgb(var(--success)); line-height: 1;">9/9</span>
+                  <span style="font-size: 10px; color: rgb(var(--muted)); margin-top: 2px;">0 xəta</span>
+                </div>
+                <div style="flex: 1;">
+                  <p style="font-size: 15.5px; line-height: 1.5; color: rgb(var(--fg));">9/9 avtomatlaşdırılmış ssenari testi</p>
+                  <p style="font-size: 14px; line-height: 1.5; color: rgb(var(--muted)); margin-top: 6px;">+ canlı E2E yoxlama (escalation · clarification · clean shift).</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- limitations -->
+            <div class="panel r" style="--i: 3; padding: 24px 28px; border-color: rgb(var(--warn) / 0.3); display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 14px;">
+                <span class="ic" data-i="alert-triangle" data-size="22" style="color: rgb(var(--warn));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 21px; font-weight: 600;">Məhdudiyyətlər</h3>
+              </div>
+              <p style="font-size: 15.5px; line-height: 1.55; color: rgb(var(--muted));">
+                Səs-küylü sexdə <span style="color: rgb(var(--fg));">mikrofon dəqiqliyi</span> və real saatlıq itki dəyəri pilotda ölçülməlidir — rəqəmlər hələ hipotetikdir.
+              </p>
+            </div>
+
+            <!-- next step -->
+            <div class="panel r" style="--i: 4; padding: 24px 28px; border-color: rgb(var(--active) / 0.3); display: flex; flex-direction: column;">
+              <div style="display: flex; align-items: center; gap: 11px; margin-bottom: 14px;">
+                <span class="ic" data-i="rocket" data-size="22" style="color: rgb(var(--active));"></span>
+                <h3 style="font-family: var(--font-display); font-size: 21px; font-weight: 600;">Növbəti addım</h3>
+              </div>
+              <p style="font-size: 15.5px; line-height: 1.55; color: rgb(var(--muted));">
+                1 xətdə <span style="color: rgb(var(--fg));">2 həftəlik pilot</span> + <span class="mono" style="color: rgb(var(--active));">SAP / 1C / CMMS</span> API bağlantısı.
+              </p>
+            </div>
+          </div>
+
+          <!-- closing banner -->
+          <div class="r" style="--i: 5; margin-top: 22px; border-radius: 18px; border: 1px solid rgb(var(--active) / 0.35); background: linear-gradient(90deg, rgb(var(--active) / 0.1), rgb(var(--success) / 0.08)); padding: 22px 32px; display: flex; align-items: center; justify-content: center; gap: 16px;">
+            <span class="ic" data-i="radar" data-size="26" style="color: rgb(var(--active));"></span>
+            <span style="font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.01em; color: rgb(var(--fg));">Növbə dəyişir — <span style="color: rgb(var(--active));">yaddaş və nəzarət itmir.</span></span>
+          </div>
+        </section>
+
+        <!-- ============================= CHROME ============================= -->
+        <div class="chrome">
+          <div class="brandchip"><span class="dot"></span> NövbəRadarı · 4SİM</div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="counter"><span class="cur" id="counterCur">01</span><span class="tot"> / 07</span></div>
+          <div class="navbtns">
+            <button class="navbtn" id="prevBtn" aria-label="Əvvəlki"><span class="ic" data-i="chevron-left" data-size="18"></span></button>
+            <button class="navbtn" id="nextBtn" aria-label="Növbəti"><span class="ic" data-i="chevron-right" data-size="18"></span></button>
+          </div>
+        </div>
+
+        <div class="hint" id="navHint">
+          <span class="ic" data-i="arrow-right" data-size="13"></span>
+          <span>İRƏLİ</span>
+          <span class="key">→</span><span class="key">Space</span>
+          <span style="margin-left: 8px;">TAM EKRAN</span><span class="key">F</span>
+          <span style="margin-left: 8px;">KEÇİD</span><span class="key">1–7</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ===== Inline Lucide SVG paths (offline-safe, no CDN) =====
+      const P = {
+        radar: '<path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/>',
+        radio: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>',
+        'git-branch': '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+        'shield-check': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z"/><path d="m9 12 2 2 4-4"/>',
+        'shield-alert': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+        factory: '<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>',
+        user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+        'message-square': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        'help-circle': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+        'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+        wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
+        'user-check': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+        'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+        'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        'clipboard-list': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+        'list-tree': '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
+        lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+        'check-circle': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+        server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+        'wifi-off': '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+        repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+        sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+        cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0Z"/><circle cx="12" cy="12" r="3"/>',
+        'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+        scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+        'trending-up': '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+        rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+        'chevron-left': '<path d="m15 18-6-6 6-6"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+      };
+
+      // Render all icon placeholders
+      function renderIcons(root) {
+        (root || document).querySelectorAll('.ic[data-i]').forEach((el) => {
+          if (el.dataset.rendered) return;
+          const name = el.getAttribute('data-i');
+          const size = el.getAttribute('data-size') || 20;
+          const path = P[name];
+          if (!path) return;
+          el.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size +
+            '" viewBox="0 0 24 24">' + path + '</svg>';
+          el.dataset.rendered = '1';
+        });
+      }
+      renderIcons();
+
+      // ===== Stage scaling (zero-scroll 16:9) =====
+      const stage = document.getElementById('stage');
+      function fitStage() {
+        const sw = window.innerWidth / 1600;
+        const sh = window.innerHeight / 900;
+        const scale = Math.min(sw, sh);
+        stage.style.transform = 'scale(' + scale + ')';
+      }
+      fitStage();
+      window.addEventListener('resize', fitStage);
+
+      // ===== Slide navigation =====
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      const counterCur = document.getElementById('counterCur');
+      const progressFill = document.getElementById('progressFill');
+      const viewport = document.getElementById('viewport');
+      let current = 0;
+
+      function render() {
+        slides.forEach((s, i) => {
+          s.classList.remove('active', 'left', 'right');
+          if (i === current) s.classList.add('active');
+          else if (i < current) s.classList.add('left');
+          else s.classList.add('right');
+        });
+        counterCur.textContent = String(current + 1).padStart(2, '0');
+        progressFill.style.width = ((current + 1) / total) * 100 + '%';
+      }
+
+      function go(n) {
+        const next = Math.max(0, Math.min(total - 1, n));
+        if (next === current) return;
+        current = next;
+        viewport.classList.add('touched');
+        render();
+      }
+      const next = () => go(current + 1);
+      const prev = () => go(current - 1);
+
+      document.getElementById('nextBtn').addEventListener('click', next);
+      document.getElementById('prevBtn').addEventListener('click', prev);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+        else if (e.key === 'Home') { e.preventDefault(); go(0); }
+        else if (e.key === 'End') { e.preventDefault(); go(total - 1); }
+        else if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        } else if (/^[1-7]$/.test(e.key)) { e.preventDefault(); go(parseInt(e.key, 10) - 1); }
+      });
+
+      // Click left/right thirds to navigate (presenter-friendly)
+      viewport.addEventListener('click', (e) => {
+        if (e.target.closest('a, button, .navbtn')) return;
+        const x = e.clientX / window.innerWidth;
+        if (x > 0.62) next();
+        else if (x < 0.38) prev();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

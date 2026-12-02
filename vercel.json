@@ -4,7 +4,7 @@
   "outputDirectory": "frontend/dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.py" },
-    { "source": "/pitch", "destination": "/index.html" },
+    { "source": "/pitch", "destination": "/pitch.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
