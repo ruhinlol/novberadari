@@ -32,35 +32,6 @@
   --scroll-thumb-hover: 49 67 92;
 }
 
-/* ===== Light mode — high-contrast industrial (>=4.5:1 for bright projectors) ===== */
-:root.light {
-  --c-bg: 241 245 249;        /* #F1F5F9 cool-slate canvas */
-  --c-surface-1: 255 255 255; /* pure white elevated cards */
-  --c-surface-2: 248 250 252; /* #F8FAFC raised controls */
-  --c-surface-3: 241 245 249; /* #F1F5F9 hover */
-  --c-line: 226 232 240;      /* #E2E8F0 crisp slate border */
-  --c-line-strong: 203 213 225; /* #CBD5E1 */
-  --c-fg: 15 23 42;           /* #0F172A deep slate ink */
-  --c-muted: 51 65 85;        /* #334155 */
-  --c-faint: 100 116 139;     /* #64748B */
-  --c-critical: 220 38 38;    /* #DC2626 — 4.9:1 on white */
-  --c-warn: 180 83 9;         /* #B45309 — 5.9:1 on white */
-  --c-success: 4 120 87;      /* #047857 — 4.9:1 on white */
-  --c-active: 3 105 161;      /* #0369A1 — 5.9:1 on white */
-  --c-header: 255 255 255;    /* pure white header */
-  --c-input-border: 203 213 225; /* #CBD5E1 input/control border */
-
-  color-scheme: light;
-  --body-bg:
-    radial-gradient(1200px 600px at 80% -10%, rgba(3, 105, 161, 0.06), transparent 60%),
-    radial-gradient(900px 500px at 0% 0%, rgba(4, 120, 87, 0.05), transparent 55%),
-    rgb(241 245 249);
-  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.06), 0 10px 26px -14px rgba(15, 23, 42, 0.22);
-  --shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.08);
-  --scroll-thumb: 203 213 225;
-  --scroll-thumb-hover: 148 163 184;
-}
-
 html,
 body,
 #root {
