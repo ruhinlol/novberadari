@@ -9,6 +9,7 @@
 - **4-Step Demo Flow:** The UI must clearly show `Input -> Agent Steps (visible reasoning/tools) -> Structured Output -> Action/Impact`.
 - **Trust & Evidence:** Every AI claim/output must cite the exact source record/line it used and include a **Human-in-the-Loop** approve/edit step.
 - **No Overengineering:** Prioritize a reliable, bug-free 60-second live demo over complex auth, ERP integrations, or unused features.
+- **Up-to-date Docs:** Whenever writing or debugging code with external libraries/APIs (FastAPI, React, Tailwind, LLM SDKs, etc.), automatically use the context7 MCP to check up-to-date documentation before guessing APIs.
 
 ## 3. UI / UX Rules
 - Always use the installed **`ui-ux-pro-max`** skill for all UI/UX, layout, color palette, and component decisions.
