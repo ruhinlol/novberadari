@@ -29,3 +29,4 @@ Format: `[Time | Agent] What changed | Files | Next notes`
 [2026-12-02 | Codex] Prepared standalone light-theme pitch variant with animated slide transitions; preserved all visible copy | frontend/public/pitch-light.html | Local review only; not deployed.
 [2026-12-02 | Codex] Increased light pitch typography weight and projector-size readability | frontend/public/pitch-light.html | Copy preserved; not deployed.
 [2026-12-02 | Codex] Promoted the light, projector-readable pitch design to the existing /pitch page | frontend/public/pitch.html | URL unchanged; build passed.
+[2026-12-02 | Codex] Updated pitch cloud AI cost to 50 AZN/month and aligned total-cost and ROI estimates | frontend/public/pitch.html | Existing /pitch URL retained; build passed.
