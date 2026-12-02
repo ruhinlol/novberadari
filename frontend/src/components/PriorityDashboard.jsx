@@ -75,6 +75,8 @@ function RiskCard({ card, action }) {
 }
 
 function TicketCard({ ticket, createdAt }) {
+  const stopHours = Number(ticket.estimated_stop_hours || 0)
+  const downtimeRisk = Number(ticket.estimated_downtime_risk_azn || 0)
   return (
     <div className="animate-fade-up rounded-xl border border-critical/40 bg-critical/5 p-4 shadow-glow-critical">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -85,6 +87,12 @@ function TicketCard({ ticket, createdAt }) {
       </div>
 
       <h4 className="font-display text-[15px] font-semibold text-fg">{ticket.title}</h4>
+
+      {downtimeRisk > 0 && (
+        <p className="mt-2 rounded-lg border border-critical/25 bg-critical/10 px-3 py-2 text-xs font-semibold text-critical">
+          Potensial dayanma riski: ~{stopHours} saat · ~{downtimeRisk.toLocaleString('az-AZ')} AZN (hipotetik)
+        </p>
+      )}
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
         <Field label="Avadanlıq"><span className="mono text-fg">{ticket.machine}</span></Field>

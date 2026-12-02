@@ -40,14 +40,15 @@
 - `GET /api/health` → `{ status, mode }` (mode = "Live LLM (...)" | "Offline Fallback").
 - `GET /api/presets` → `{ presets: [{ id, label, description, operator_name, shift_name, raw_note }] }`.
 - `GET /api/history` → `{ site, machines[], shifts[], metrics: { total_shifts, open_risks, recurring_alerts, recurring_detail } }`.
-- `POST /api/analyze` ← `{ raw_note, operator_name, shift_name, clarifications? }` → `{ mode, agent_trace[], needs_clarification, clarifying_questions[{machine,question,chips[]}], priority_cards[{severity,machine,title,detail,status,source_citations[]}], maintenance_tickets[{ticket_id,machine,title,priority,reason,source_citations[],recommended_action}], handover_document_md, audit_status }`.
+- `POST /api/analyze` ← `{ raw_note, operator_name, shift_name, clarifications? }` → `{ mode, agent_trace[], needs_clarification, clarifying_questions[{machine,question,chips[]}], priority_cards[{severity,machine,title,detail,status,source_citations[]}], maintenance_tickets[{ticket_id,machine,title,priority,reason,source_citations[],recommended_action,estimated_downtime_risk_azn,estimated_stop_hours}], handover_document_md, audit_status }`.
 - `POST /api/transcribe` request `{ audio_base64, mime_type }` returns `{ text, mode: "Gemini STT" }` (plain JSON inline audio; no multipart dependency).
 - `POST /api/confirm` ← `{ shift_name, operator_name, operator_out, priority_cards[], maintenance_tickets[], handover_document_md }` → appends to `data/shifts_memory.json` + `.md`.
 - `POST /api/reset` → restores the clean 3-shift seed (#101–#103) to `shifts_memory.json` + `.md`; returns `{ status, total_shifts, shifts[], metrics }`. Demo reset.
-- **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/shifts_memory.seed.json` (clean reset seed), `data/presets.json` (demo scenarios).
+- **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/shifts_memory.seed.json` (clean reset seed), `data/presets.json` (demo scenarios). | `factory_config.site_name` and `factory_config.machines` hold site, ticket codes, hourly downtime risk, and estimated stop hours.
 
 ## 7. Current Status
 - [x] Sample factory dataset (`data/` — 3 past shifts + 2 demo presets, planted recurring Ekstruder-02 pattern)
 - [x] Core AI agent + tools (`backend/` — 2-agent FastAPI pipeline, LLM + offline fallback, all endpoints verified)
 - [x] Demo UI + visible agent trace (`frontend/` — React/Vite/Tailwind industrial control-room, builds clean)
 - [x] End-to-end 60s demo test (both presets validated: escalation + clarification + clean shift)
+- [x] Factory config drives site/machine metadata and hypothetical downtime estimates on maintenance tickets.

@@ -39,8 +39,14 @@ class GeminiRequestError(RuntimeError):
     """Gemini rejected a configured request; do not silently switch providers."""
 
 
+class LocalLLMError(RuntimeError):
+    """The configured OpenAI-compatible on-premise model failed."""
+
+
 def active_provider() -> Optional[tuple[str, str]]:
     """Return (provider name, environment variable name), never the secret."""
+    if LOCAL_LLM_URL:
+        return ("Lokal On-Premise", "LOCAL_LLM_URL")
     if os.getenv("GEMINI_API_KEY"):
         return ("Gemini", "GEMINI_API_KEY")
     if os.getenv("OPENAI_API_KEY"):
@@ -191,10 +197,43 @@ def transcribe_audio_gemini(audio_base64: str, mime_type: str) -> str:
 def local_llm_chat(prompt: str) -> Optional[str]:
     if not LOCAL_LLM_URL:
         return None
-    body = json.dumps({"model": LOCAL_LLM_MODEL, "messages": [{"role": "user", "content": prompt}]}).encode()
-    request = urllib.request.Request(f"{LOCAL_LLM_URL}/chat/completions", data=body, headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read().decode())["choices"][0]["message"]["content"]
+    return _local_llm_completion([{"role": "user", "content": prompt}])
+
+
+def local_llm_json(system_instruction: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+    schema_text = json.dumps(schema, ensure_ascii=False)
+    content = _local_llm_completion([
+        {"role": "system", "content": f"{system_instruction}\nReturn one JSON object matching this schema: {schema_text}"},
+        {"role": "user", "content": prompt},
+    ], response_format={"type": "json_object"})
+    try:
+        result = json.loads(content or "")
+    except json.JSONDecodeError as exc:
+        raise LocalLLMError("Local model returned invalid JSON") from exc
+    if not isinstance(result, dict):
+        raise LocalLLMError("Local model returned a non-object JSON value")
+    return result
+
+
+def _local_llm_completion(messages: list[dict[str, str]], response_format: Optional[dict[str, str]] = None) -> str:
+    if not LOCAL_LLM_URL:
+        raise LocalLLMError("LOCAL_LLM_URL is not configured")
+    body: dict[str, Any] = {"model": LOCAL_LLM_MODEL, "messages": messages, "temperature": 0}
+    if response_format:
+        body["response_format"] = response_format
+    request = urllib.request.Request(f"{LOCAL_LLM_URL}/chat/completions", data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        return str(payload["choices"][0]["message"]["content"])
+    except urllib.error.HTTPError as exc:
+        logger.error("Local LLM request failed (HTTP %s)", exc.code)
+        raise LocalLLMError(f"OpenAI-compatible endpoint returned HTTP {exc.code}") from None
+    except (TimeoutError, OSError, urllib.error.URLError) as exc:
+        logger.error("Local LLM endpoint unavailable (%s)", type(exc).__name__)
+        raise LocalLLMError(f"Local endpoint unavailable: {type(exc).__name__}") from None
+    except (KeyError, IndexError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise LocalLLMError(f"Invalid local model response: {type(exc).__name__}") from None
 
 
 def polish_handover(draft_md: str, context: str) -> Optional[str]:

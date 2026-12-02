@@ -56,6 +56,8 @@ class MaintenanceTicket(BaseModel):
     reason: str
     source_citations: list[str] = Field(default_factory=list)
     recommended_action: str
+    estimated_downtime_risk_azn: int = 0
+    estimated_stop_hours: float = 0
 
 
 class AnalyzeResponse(BaseModel):

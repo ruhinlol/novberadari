@@ -59,14 +59,19 @@ def summary_metrics(memory: dict[str, Any]) -> dict[str, Any]:
 
 
 def _render_md(memory: dict[str, Any]) -> str:
+    factory_config = memory.get("factory_config", {})
+    site_name = factory_config.get("site_name") or memory.get("site", "")
+    configured_machines = factory_config.get("machines", {})
+    machine_names = list(configured_machines) if isinstance(configured_machines, dict) else configured_machines
+    machine_names = machine_names or memory.get("machines", [])
     lines = [
-        "# Növbə Yaddaşı — AzPolimer İstehsalat, Xətt №2",
+        f"# N\u00f6vb\u0259 Yadda\u015f\u0131 \u2014 {site_name}",
         "",
         "> Bu fayl `shifts_memory.json`-un insan üçün oxunaqlı güzgüsüdür. "
         "Agent hər təsdiqdən sonra avtomatik yenilənir.",
         "",
-        f"**Sahə:** {memory.get('site', '')}",
-        f"**Avadanlıqlar:** {', '.join(memory.get('machines', []))}",
+        f"**Sah\u0259:** {site_name}",
+        f"**Avadanl\u0131qlar:** {', '.join(machine_names)}",
         f"**Son yenilənmə:** {memory.get('updated_at', '')}",
         "",
         "---",

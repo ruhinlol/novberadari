@@ -304,7 +304,8 @@ export default function App() {
         </div>
       </main>
 
-      <HandoverModal md={result?.handover_document_md} open={actOpen} onClose={() => setActOpen(false)} />
+      <HandoverModal md={result?.handover_document_md} open={actOpen} onClose={() => setActOpen(false)}
+        onChange={(text) => setResult((current) => current ? { ...current, handover_document_md: text } : current)} />
     </div>
   )
 }

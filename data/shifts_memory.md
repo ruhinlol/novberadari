@@ -1,9 +1,9 @@
-# Növbə Yaddaşı — AzPolimer İstehsalat, Xətt №2
+# Növbə Yaddaşı — AzPolimer İstehsalat — Xətt №2
 
 > Bu fayl `shifts_memory.json`-un insan üçün oxunaqlı güzgüsüdür. Agent hər təsdiqdən sonra avtomatik yenilənir.
 
 **Sahə:** AzPolimer İstehsalat — Xətt №2
-**Avadanlıqlar:** Ekstruder-02, Kəsici Blok-01, Kompressor-03
+**Avadanlıqlar:** Ekstruder-02, Kompressor-03, Kəsici Blok-01
 **Son yenilənmə:** 2026-12-01
 
 ---

@@ -10,7 +10,10 @@ function renderMd(md) {
   const lines = (md || '').replace(EMOJI, '').split('\n')
   const html = []
   let inTable = false
-  const bold = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong class="text-fg font-semibold">$1</strong>')
+  const escapeHtml = (s) => s.replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[char]))
+  const bold = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong class="text-fg font-semibold">$1</strong>')
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     if (l.startsWith('|')) {
@@ -34,8 +37,13 @@ function renderMd(md) {
   return html.join('')
 }
 
-export default function HandoverModal({ md, open, onClose }) {
+export default function HandoverModal({ md, open, onClose, onChange }) {
   const [copied, setCopied] = useState(false)
+  const [draftMd, setDraftMd] = useState(md || '')
+  const [editing, setEditing] = useState(false)
+
+  useEffect(() => setDraftMd(md || ''), [md])
+  useEffect(() => { if (open) setEditing(false) }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -47,7 +55,7 @@ export default function HandoverModal({ md, open, onClose }) {
   if (!open) return null
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(md); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* blocked */ }
+    try { await navigator.clipboard.writeText(draftMd); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* blocked */ }
   }
   const print = () => {
     const w = window.open('', '_blank')
@@ -57,7 +65,7 @@ export default function HandoverModal({ md, open, onClose }) {
       <style>body{font-family:Inter,Arial,sans-serif;padding:40px;max-width:820px;margin:auto;color:#111;line-height:1.5}
       table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left;font-size:13px}
       h3{font-size:20px}h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#666;margin:18px 0 4px}</style>
-      </head><body>${renderMd(md)}</body></html>`
+      </head><body>${renderMd(draftMd)}</body></html>`
     )
     w.document.close(); w.print()
   }
@@ -71,12 +79,23 @@ export default function HandoverModal({ md, open, onClose }) {
             <ScrollText size={18} className="text-active" aria-hidden="true" /> Növbə Təhvil Aktı
           </h2>
           <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setEditing((value) => !value)} className="px-3 py-2 text-xs">
+              {editing ? 'Önizləmə' : 'Redaktə et'}
+            </Button>
             <Button variant="ghost" onClick={copy} icon={copied ? Check : Copy} className="px-3 py-2 text-xs">{copied ? 'Kopyalandı' : 'Kopyala'}</Button>
             <Button variant="ghost" onClick={print} icon={Printer} className="px-3 py-2 text-xs">Çap et</Button>
             <Button variant="ghost" onClick={onClose} icon={X} className="px-3 py-2 text-xs" aria-label="Bağla">Bağla</Button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto p-6" dangerouslySetInnerHTML={{ __html: renderMd(md) }} />
+        <div className="min-h-0 flex-1 overflow-auto p-6">
+          {editing ? (
+            <textarea value={draftMd} onChange={(event) => { setDraftMd(event.target.value); onChange?.(event.target.value) }}
+              className="ctrl focus-ring h-full min-h-[45vh] w-full resize-none font-mono text-sm leading-relaxed"
+              aria-label="Növbə təhvil aktını redaktə et" />
+          ) : (
+            <div dangerouslySetInnerHTML={{ __html: renderMd(draftMd) }} />
+          )}
+        </div>
       </div>
     </div>
   )

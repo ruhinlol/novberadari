@@ -78,6 +78,7 @@ class DemoEndToEndTests(unittest.TestCase):
         # Keep the contract regression suite deterministic and cost-free; the
         # separate live HTTP scenario verifies the configured Gemini path.
         child_env["GEMINI_API_KEY"] = ""
+        child_env["LOCAL_LLM_URL"] = ""
         cls.server = subprocess.Popen(
             [str(BACKEND_DIR / ".venv" / "Scripts" / "python.exe"), "-m", "uvicorn",
              "main:app", "--app-dir", str(BACKEND_DIR), "--host", "127.0.0.1", "--port", str(port)],
@@ -153,6 +154,8 @@ class DemoEndToEndTests(unittest.TestCase):
         history = self.client.get("/api/history")
         self.assertEqual(history.status_code, 200)
         self.assertEqual([s["shift_id"] for s in history.json()["shifts"]], [101, 102, 103])
+        self.assertEqual(history.json()["site"], self.seed["factory_config"]["site_name"])
+        self.assertEqual(history.json()["machines"], list(self.seed["factory_config"]["machines"]))
 
     def test_transcribe_accepts_json_and_rejects_empty_audio(self) -> None:
         response = self.client.post("/api/transcribe", json={"audio_base64": "", "mime_type": "audio/webm"})
@@ -169,6 +172,8 @@ class DemoEndToEndTests(unittest.TestCase):
         self.assertEqual(extruder["source_citations"], ["Növbə #101", "Növbə #102"])
         ticket = next(t for t in result["maintenance_tickets"] if t["ticket_id"] == "MT-EKS02")
         self.assertEqual(ticket["source_citations"], ["Növbə #101", "Növbə #102"])
+        self.assertEqual(ticket["estimated_stop_hours"], 4)
+        self.assertEqual(ticket["estimated_downtime_risk_azn"], 4000)
         self.assertTrue(result["needs_clarification"])
         self.assertTrue(any(q["machine"] == "Kəsici Blok-01" for q in result["clarifying_questions"]), result["clarifying_questions"])
 
@@ -258,7 +263,7 @@ class DemoEndToEndTests(unittest.TestCase):
         import llm
 
         with (
-            patch.dict(os.environ, {"GEMINI_API_KEY": "dummy-key"}),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "dummy-key", "LOCAL_LLM_URL": ""}),
             patch.object(agents, "gemini_json", side_effect=llm.GeminiRequestError("HTTP 400: bad schema")),
         ):
             result = agents.run_pipeline(

@@ -78,9 +78,12 @@ def reset() -> dict[str, Any]:
 @app.get("/api/history")
 def history() -> dict[str, Any]:
     memory = load_memory()
+    factory_config = memory.get("factory_config", {})
+    configured_machines = factory_config.get("machines", {})
+    machine_names = list(configured_machines) if isinstance(configured_machines, dict) else configured_machines
     return {
-        "site": memory.get("site"),
-        "machines": memory.get("machines", []),
+        "site": factory_config.get("site_name") or memory.get("site"),
+        "machines": machine_names or memory.get("machines", []),
         "shifts": memory.get("shifts", []),
         "metrics": summary_metrics(memory),
     }

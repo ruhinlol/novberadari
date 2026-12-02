@@ -21,7 +21,11 @@ from memory import STATUS_LABEL, load_memory, summary_metrics
 from llm import (
     GeminiNetworkError,
     GeminiRequestError,
+    LocalLLMError,
+    LOCAL_LLM_MODEL,
+    active_provider,
     gemini_json,
+    local_llm_json,
     mode_label,
 )
 
@@ -75,6 +79,12 @@ def _aliases_for_machine(machine: str) -> list[str]:
         if tok not in aliases:
             aliases.append(tok)
     return aliases
+
+
+def _configured_machine_aliases(memory: dict[str, Any]) -> dict[str, list[str]]:
+    configured = memory.get("factory_config", {}).get("machines", {})
+    names = list(configured) if isinstance(configured, dict) else configured
+    return {name: _aliases_for_machine(name) for name in names} if names else MACHINES
 
 
 def _indexed_machine_sentences(machine: str, raw_note: str) -> list[tuple[int, str]]:
@@ -189,12 +199,16 @@ def _sanitize_questions(questions: list[dict[str, Any]]) -> list[dict[str, Any]]
 # ---------------------------------------------------------------------------
 # Agent 1 — Təhvil Hazırlayıcı
 # ---------------------------------------------------------------------------
-def extract_items(raw_note: str, clarifications: Optional[dict[str, str]]) -> list[dict[str, Any]]:
+def extract_items(
+    raw_note: str,
+    clarifications: Optional[dict[str, str]],
+    memory: Optional[dict[str, Any]] = None,
+) -> list[dict[str, Any]]:
     sentences = _sentences(raw_note)
     clarifications = clarifications or {}
     items: list[dict[str, Any]] = []
 
-    candidates: dict[str, list[str]] = {machine: aliases for machine, aliases in MACHINES.items()}
+    candidates = _configured_machine_aliases(memory or load_memory())
     # Offline mode also recognizes equipment outside the seeded three-machine
     # list, including the free-form cooling-line and pump names in the report.
     generic_patterns = (
@@ -347,9 +361,10 @@ AGENT_1_SYSTEM = """Sən Azərbaycanda təcrübəli sənaye növbə rəisi-müh�
 Təhlükəsizlik qaydaları: xəttin dayana bilməsi, təzyiqin düşməsi, ehtiyat hissəsinin gəlməməsi/gözləməsi və müvəqqəti təmir həll edilmiş vəziyyət deyil. Riskli və həll olunmamış halı heç vaxt green/resolved etmə. Dərhal dayanma təhlükəsi və təkrarlanan kritik nasazlıq red; nəzarət tələb edən açıq problem yellow. Yalnız aydın şəkildə həll edilmiş, risk qalmamış problem green/resolved ola bilər. Mətnin faktlarını uydurma; bilmədiyin detalları missing_details-ə yaz. Bütün mətn sahələri Azərbaycan dilində olsun."""
 
 
-def extract_items_gemini(raw_note: str, clarifications: Optional[dict[str, str]]) -> list[dict[str, Any]]:
+def extract_items_gemini(raw_note: str, clarifications: Optional[dict[str, str]], json_call=None) -> list[dict[str, Any]]:
+    json_call = json_call or gemini_json
     prompt = json.dumps({"operator_note": raw_note, "clarifications": clarifications or {}}, ensure_ascii=False)
-    result = gemini_json(AGENT_1_SYSTEM, prompt, AGENT_1_SCHEMA)
+    result = json_call(AGENT_1_SYSTEM, prompt, AGENT_1_SCHEMA)
     clarifications_norm = {k.casefold(): v for k, v in (clarifications or {}).items() if str(v).strip()}
     normalized: list[dict[str, Any]] = []
     for source in result.get("items", []):
@@ -474,7 +489,7 @@ def audit(items: list[dict[str, Any]], memory: dict[str, Any]) -> dict[str, Any]
             escalations.append({"machine": item["machine"], "citations": past})
             tickets.append(
                 {
-                    "ticket_id": f"MT-{_short(item['machine'])}",
+                    "ticket_id": f"MT-{_short(item['machine'], memory)}",
                     "machine": item["machine"],
                     "title": f"{item['machine']} — {part} dəyişdirilməlidir (TƏCİLİ)",
                     "priority": "critical",
@@ -512,6 +527,8 @@ def audit(items: list[dict[str, Any]], memory: dict[str, Any]) -> dict[str, Any]
                     }
                 )
 
+    for ticket in tickets:
+        _apply_ticket_risk(ticket, memory)
     questions = _sanitize_questions(questions)
     needs_clarification = len(questions) > 0
     if escalations:
@@ -544,33 +561,58 @@ def _history_for_machine(machine: str, memory: dict[str, Any]) -> list[dict[str,
     ]
 
 
-def _machine_code(machine: str) -> str:
-    known = {"Ekstruder-02": "EKS02", "Kəsici Blok-01": "KSB01", "Kompressor-03": "KMP03"}
+def _machine_metadata(machine: str, memory: dict[str, Any]) -> dict[str, Any]:
+    configured = memory.get("factory_config", {}).get("machines", {})
+    return configured.get(machine, {}) if isinstance(configured, dict) else {}
+
+
+def _apply_ticket_risk(ticket: dict[str, Any], memory: dict[str, Any]) -> None:
+    metadata = _machine_metadata(ticket.get("machine", ""), memory)
+    hours = metadata.get("est_unplanned_stop_hours", 0)
+    hourly_cost = metadata.get("hourly_downtime_azn", 0)
+    ticket["estimated_stop_hours"] = hours
+    ticket["estimated_downtime_risk_azn"] = round(float(hours or 0) * float(hourly_cost or 0))
+
+
+def _machine_code(machine: str, memory: Optional[dict[str, Any]] = None) -> str:
+    factory_memory = memory or load_memory()
+    metadata = _machine_metadata(machine, factory_memory)
+    if metadata.get("ticket_code"):
+        return str(metadata["ticket_code"])
+    known = {"Ekstruder-02": "EKS02", "K\u0259sici Blok-01": "KSB01", "Kompressor-03": "KMP03"}
     if machine in known:
         return known[machine]
-    words = re.findall(r"[A-Za-zƏəÖöÜüĞğŞşÇçİı]+", machine)
+    words = re.findall(r"[A-Za-z0-9]+", machine)
     code = "".join(word[:3] for word in words[:2]).upper()
     return code[:8] or "AVAD"
 
 
-def _maintenance_ticket(item: dict[str, Any], citations: list[str]) -> dict[str, Any]:
+def _maintenance_ticket(item: dict[str, Any], citations: list[str], memory: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     machine = item["machine"]
     detail = item.get("detail", "")
-    part = item.get("part") or ("hava filtri" if "filtr" in detail.casefold() else "nasaz hissə")
+    part = item.get("part") or ("hava filtri" if "filtr" in detail.casefold() else "nasaz hiss\u0259")
+    factory_memory = memory or load_memory()
+    metadata = _machine_metadata(machine, factory_memory)
+    stop_hours = metadata.get("est_unplanned_stop_hours", 0)
+    hourly_cost = metadata.get("hourly_downtime_azn", 0)
     return {
-        "ticket_id": f"MT-{_machine_code(machine)}",
+        "ticket_id": f"MT-{_machine_code(machine, factory_memory)}",
         "machine": machine,
-        "title": f"{machine} — {part} yoxlanmalıdır",
+        "title": f"{machine} \u2014 {part} yoxlanmal\u0131d\u0131r",
         "priority": "critical",
-        "reason": f"Açıq risk və növbələrarası təkrarlanma aşkarlandı. Mənbələr: {', '.join(citations)}.",
+        "reason": f"A\u00e7\u0131q risk v\u0259 n\u00f6vb\u0259l\u0259raras\u0131 t\u0259krarlanma a\u015fkarland\u0131. M\u0259nb\u0259l\u0259r: {', '.join(citations)}.",
         "source_citations": citations,
-        "recommended_action": item.get("recommended_action") or f"{machine} avadanlığını yoxla və təmir planını müəyyən et.",
+        "recommended_action": item.get("recommended_action") or f"{machine} avadanl\u0131\u011f\u0131n\u0131 yoxla v\u0259 t\u0259mir plan\u0131n\u0131 m\u00fc\u0259yy\u0259n et.",
+        "estimated_downtime_risk_azn": round(float(hourly_cost or 0) * float(stop_hours or 0)),
+        "estimated_stop_hours": stop_hours,
     }
 
 
 def audit_gemini(
     items: list[dict[str, Any]], memory: dict[str, Any], clarifications: Optional[dict[str, str]], raw_note: str,
+    json_call=None,
 ) -> dict[str, Any]:
+    json_call = json_call or gemini_json
     clarifications_norm = {k.casefold(): v for k, v in (clarifications or {}).items() if str(v).strip()}
     payload = {
         "operator_note": raw_note,
@@ -578,7 +620,7 @@ def audit_gemini(
         "past_shifts": memory.get("shifts", []),
         "clarification_answers": clarifications or {},
     }
-    model_result = gemini_json(AGENT_2_SYSTEM, json.dumps(payload, ensure_ascii=False), AGENT_2_SCHEMA)
+    model_result = json_call(AGENT_2_SYSTEM, json.dumps(payload, ensure_ascii=False), AGENT_2_SCHEMA)
     model_items = {}
     for item in model_result.get("items", []):
         key = str(item.get("machine", "")).casefold()
@@ -651,7 +693,7 @@ def audit_gemini(
             item["severity"], item["status"] = "red", "escalation"
             item["source_citations"] = citations
             escalations.append({"machine": machine, "citations": citations})
-            ticket = _maintenance_ticket(item, citations)
+            ticket = _maintenance_ticket(item, citations, memory)
             tickets_by_machine[machine.casefold()] = ticket
         else:
             allowed_sources = {entry.get("shift_name", "") for entry in history}
@@ -690,12 +732,15 @@ def audit_gemini(
                 "chips": _quick_reply_chips(machine),
             })
 
+    tickets = list(tickets_by_machine.values())
+    for ticket in tickets:
+        _apply_ticket_risk(ticket, memory)
     questions = _sanitize_questions(questions)[:2]
     needs_clarification = bool(questions)
     status = "escalated" if escalations or any(t.get("priority") == "critical" for t in tickets_by_machine.values()) else ("needs_clarification" if needs_clarification else "pass")
     return {
         "escalations": escalations,
-        "tickets": list(tickets_by_machine.values()),
+        "tickets": tickets,
         "questions": questions,
         "needs_clarification": needs_clarification,
         "audit_status": status,
@@ -706,9 +751,8 @@ def _default_part(machine: str) -> str:
     return {"Ekstruder-02": "podşipnik", "Kompressor-03": "hava filtri"}.get(machine, "ehtiyat hissə")
 
 
-def _short(machine: str) -> str:
-    codes = {"Ekstruder-02": "EKS02", "Kəsici Blok-01": "KSB01", "Kompressor-03": "KMP03"}
-    return codes.get(machine, machine.replace("ə", "e").replace(" ", "").upper()[:5])
+def _short(machine: str, memory: Optional[dict[str, Any]] = None) -> str:
+    return _machine_code(machine, memory)
 
 
 # ---------------------------------------------------------------------------
@@ -719,13 +763,21 @@ def build_handover_md(
     tickets: list[dict[str, Any]],
     operator_name: str,
     shift_name: str,
+    memory: Optional[dict[str, Any]] = None,
 ) -> str:
+    factory_memory = memory or load_memory()
+    factory_config = factory_memory.get("factory_config", {})
+    site_name = factory_config.get("site_name") or factory_memory.get("site", "")
+    configured_machines = factory_config.get("machines", {})
+    machine_names = list(configured_machines) if isinstance(configured_machines, dict) else configured_machines
+    machine_names = machine_names or factory_memory.get("machines", [])
     sev_order = {"red": 0, "yellow": 1, "green": 2}
     rows = sorted(items, key=lambda i: sev_order.get(i["severity"], 3))
     lines = [
         f"# Növbə Təhvil Aktı — {shift_name or '—'}",
         "",
-        f"**Sahə:** AzPolimer İstehsalat — Xətt №2",
+        f"**Sah\u0259:** {site_name}",
+        f"**Avadanl\u0131qlar:** {', '.join(machine_names)}",
         f"**Təhvil verən operator:** {operator_name or '—'}",
         "",
         "## Vəziyyət xülasəsi",
@@ -768,30 +820,32 @@ def run_pipeline(
     memory = load_memory()
     metrics = summary_metrics(memory)
     trace: list[dict[str, Any]] = []
-    live_gemini = bool(os.getenv("GEMINI_API_KEY")) and bool(raw_note.strip())
+    provider = active_provider()
+    live_llm = bool(provider and raw_note.strip()) and provider[0] in ("Gemini", "Lokal On-Premise")
     effective_mode = mode_label()
     clarifications_norm = {k.casefold(): v for k, v in (clarifications or {}).items() if str(v).strip()}
 
     try:
-        if live_gemini:
-            items = extract_items_gemini(raw_note, clarifications)
-            trace.append(_step(1, AGENT_1_NAME, "Sərbəst qeyd Gemini ilə strukturlaşdırıldı", "Gemini JSON · gemini-2.5-flash", f"{len(items)} avadanlıq aşkarlandı"))
-            result = audit_gemini(items, memory, clarifications, raw_note)
-            trace.append(_step(2, AGENT_2_NAME, "Çıxarış keçmiş yaddaşla yoxlanıldı", "Gemini JSON · tam növbə yaddaşı", f"{metrics['total_shifts']} keçmiş növbə audit edildi"))
+        if live_llm:
+            json_call = local_llm_json if provider[0] == "Lokal On-Premise" else gemini_json
+            model_label = f"Local JSON · {LOCAL_LLM_MODEL}" if provider[0] == "Lokal On-Premise" else "Gemini JSON · gemini-2.5-flash"
+            items = extract_items_gemini(raw_note, clarifications, json_call)
+            trace.append(_step(1, AGENT_1_NAME, "Sərbəst qeyd LLM ilə strukturlaşdırıldı", model_label, f"{len(items)} avadanlıq aşkarlandı"))
+            result = audit_gemini(items, memory, clarifications, raw_note, json_call)
+            trace.append(_step(2, AGENT_2_NAME, "Çıxarış keçmiş yaddaşla yoxlanıldı", f"{model_label} · tam növbə yaddaşı", f"{metrics['total_shifts']} keçmiş növbə audit edildi"))
         else:
-            items = extract_items(raw_note, clarifications)
+            items = extract_items(raw_note, clarifications, memory)
             result = audit(items, memory)
-            if os.getenv("GEMINI_API_KEY") and not raw_note.strip():
+            if provider and not raw_note.strip():
                 effective_mode = mode_label()
             else:
                 effective_mode = "Offline Fallback"
             trace.append(_step(1, AGENT_1_NAME, "Qeyd offline qaydalarla oxundu", "offline-extractor", f"{len(items)} avadanlıq aşkarlandı"))
             trace.append(_step(2, AGENT_2_NAME, "Keçmiş növbə yaddaşı yoxlanıldı", "data/shifts_memory.json", f"{metrics['total_shifts']} keçmiş növbə skan edildi"))
-    except (GeminiNetworkError, GeminiRequestError) as exc:
-        # Re-run both agents offline so the response never mixes half-live and
-        # heuristic results. Any Gemini network or request failure degrades safely.
-        logger.warning("Gemini pipeline fell back to offline mode (%s): %s", type(exc).__name__, exc)
-        items = extract_items(raw_note, clarifications)
+    except (GeminiNetworkError, GeminiRequestError, LocalLLMError) as exc:
+        # Re-run both agents offline so the response never mixes live and heuristic results.
+        logger.warning("LLM pipeline fell back to offline mode (%s): %s", type(exc).__name__, exc)
+        items = extract_items(raw_note, clarifications, memory)
         result = audit(items, memory)
         effective_mode = "Offline Fallback"
         trace.append(_step(1, AGENT_1_NAME, "Canlı LLM əlçatmazdır; offline təhlil aparıldı", "offline-extractor", f"{len(items)} avadanlıq aşkarlandı"))
@@ -833,7 +887,7 @@ def run_pipeline(
             "source_citations": citations,
         })
 
-    handover_md = build_handover_md(items, result["tickets"], operator_name, shift_name)
+    handover_md = build_handover_md(items, result["tickets"], operator_name, shift_name, memory)
     return {
         "mode": effective_mode,
         "agent_trace": trace,

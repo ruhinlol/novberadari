@@ -88,5 +88,25 @@
         }
       ]
     }
-  ]
+  ],
+  "factory_config": {
+    "site_name": "AzPolimer İstehsalat — Xətt №2",
+    "machines": {
+      "Ekstruder-02": {
+        "hourly_downtime_azn": 1000,
+        "est_unplanned_stop_hours": 4,
+        "ticket_code": "EKS02"
+      },
+      "Kompressor-03": {
+        "hourly_downtime_azn": 1000,
+        "est_unplanned_stop_hours": 4,
+        "ticket_code": "KMP03"
+      },
+      "Kəsici Blok-01": {
+        "hourly_downtime_azn": 1000,
+        "est_unplanned_stop_hours": 4,
+        "ticket_code": "KSB01"
+      }
+    }
+  }
 }
