@@ -14,8 +14,6 @@ export default {
         'surface-3': c('--c-surface-3'),
         line: c('--c-line'),
         'line-strong': c('--c-line-strong'),
-        header: c('--c-header'),
-        'input-border': c('--c-input-border'),
         fg: c('--c-fg'),
         muted: c('--c-muted'),
         faint: c('--c-faint'),
