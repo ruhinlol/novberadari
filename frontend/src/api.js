@@ -16,6 +16,8 @@ export const getHistory = () => req('/api/history')
 export const getPresets = () => req('/api/presets')
 export const analyze = (payload) =>
   req('/api/analyze', { method: 'POST', body: JSON.stringify(payload) })
+export const transcribeAudio = (audio_base64, mime_type) =>
+  req('/api/transcribe', { method: 'POST', body: JSON.stringify({ audio_base64, mime_type }) })
 export const confirm = (payload) =>
   req('/api/confirm', { method: 'POST', body: JSON.stringify(payload) })
 export const reset = () => req('/api/reset', { method: 'POST' })

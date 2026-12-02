@@ -41,6 +41,7 @@
 - `GET /api/presets` → `{ presets: [{ id, label, description, operator_name, shift_name, raw_note }] }`.
 - `GET /api/history` → `{ site, machines[], shifts[], metrics: { total_shifts, open_risks, recurring_alerts, recurring_detail } }`.
 - `POST /api/analyze` ← `{ raw_note, operator_name, shift_name, clarifications? }` → `{ mode, agent_trace[], needs_clarification, clarifying_questions[{machine,question,chips[]}], priority_cards[{severity,machine,title,detail,status,source_citations[]}], maintenance_tickets[{ticket_id,machine,title,priority,reason,source_citations[],recommended_action}], handover_document_md, audit_status }`.
+- `POST /api/transcribe` request `{ audio_base64, mime_type }` returns `{ text, mode: "Gemini STT" }` (plain JSON inline audio; no multipart dependency).
 - `POST /api/confirm` ← `{ shift_name, operator_name, operator_out, priority_cards[], maintenance_tickets[], handover_document_md }` → appends to `data/shifts_memory.json` + `.md`.
 - `POST /api/reset` → restores the clean 3-shift seed (#101–#103) to `shifts_memory.json` + `.md`; returns `{ status, total_shifts, shifts[], metrics }`. Demo reset.
 - **Data files:** `data/shifts_memory.json` (source of truth), `data/shifts_memory.md` (mirror), `data/shifts_memory.seed.json` (clean reset seed), `data/presets.json` (demo scenarios).

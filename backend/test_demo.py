@@ -154,6 +154,11 @@ class DemoEndToEndTests(unittest.TestCase):
         self.assertEqual(history.status_code, 200)
         self.assertEqual([s["shift_id"] for s in history.json()["shifts"]], [101, 102, 103])
 
+    def test_transcribe_accepts_json_and_rejects_empty_audio(self) -> None:
+        response = self.client.post("/api/transcribe", json={"audio_base64": "", "mime_type": "audio/webm"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("boşdur", response.json()["detail"])
+
     def test_main_demo_escalates_and_requests_clarification(self) -> None:
         result = self.analyze(self.preset)
         agents = {step["agent"] for step in result["agent_trace"]}

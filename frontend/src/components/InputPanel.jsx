@@ -1,43 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { PenLine, Mic, Square, Zap, CheckCircle2, ArrowRight, AudioLines, Keyboard, Info } from 'lucide-react'
+import { PenLine, Mic, Square, Zap, CheckCircle2, ArrowRight, AudioLines, Keyboard, Info, Loader2 } from 'lucide-react'
 import { Panel, SectionHeader, Button } from './ui'
-
-// Live Azerbaijani voice capture via Web Speech API (az-AZ).
-function useSpeech(onText) {
-  const recRef = useRef(null)
-  const [listening, setListening] = useState(false)
-  const [supported, setSupported] = useState(true)
-
-  useEffect(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SR) { setSupported(false); return }
-    const rec = new SR()
-    rec.lang = 'az-AZ'
-    rec.interimResults = true
-    rec.continuous = true
-    let final = ''
-    rec.onresult = (e) => {
-      let interim = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript
-        if (e.results[i].isFinal) final += t + ' '
-        else interim += t
-      }
-      onText((final + interim).trim())
-    }
-    rec.onend = () => setListening(false)
-    recRef.current = rec
-    return () => rec.stop()
-  }, [onText])
-
-  const toggle = () => {
-    const rec = recRef.current
-    if (!rec) return
-    if (listening) { rec.stop(); setListening(false) }
-    else { try { rec.start(); setListening(true) } catch { /* already started */ } }
-  }
-  return { listening, supported, toggle }
-}
+import { transcribeAudio } from '../api'
 
 const PRESET_ICON = { main_demo: Zap, clean_shift: CheckCircle2 }
 
@@ -49,7 +13,108 @@ export default function InputPanel({
   presets, operator, setOperator, shift, setShift, note, setNote, onAnalyze, loading,
 }) {
   const [source, setSource] = useState(null) // 'speech' | 'typed' | 'preset'
-  const { listening, supported, toggle } = useSpeech((t) => { setNote(t); setSource('speech') })
+  const [recording, setRecording] = useState(false)
+  const [requestingMic, setRequestingMic] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [micError, setMicError] = useState('')
+  const recorderRef = useRef(null)
+  const streamRef = useRef(null)
+  const chunksRef = useRef([])
+  const startedAtRef = useRef(0)
+
+  useEffect(() => {
+    if (!recording) return undefined
+    const timer = window.setInterval(() => {
+      setRecordingSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [recording])
+
+  useEffect(() => () => {
+    if (recorderRef.current?.state !== 'inactive') recorderRef.current?.stop()
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+  }, [])
+
+  const toggleRecording = async () => {
+    if (recording) {
+      recorderRef.current?.stop()
+      return
+    }
+    if (requestingMic || transcribing) return
+    setMicError('')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMicError('Bu brauzerdə mikrofon yazısı dəstəklənmir.')
+      return
+    }
+
+    setRequestingMic(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      chunksRef.current = []
+      const supportedTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+      const mimeType = supportedTypes.find((type) => MediaRecorder.isTypeSupported?.(type))
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      recorderRef.current = recorder
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size) chunksRef.current.push(event.data)
+      }
+      recorder.onerror = () => {
+        setMicError('Səs yazısı zamanı xəta baş verdi. Yenidən cəhd edin.')
+      }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        setRecording(false)
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        chunksRef.current = []
+        if (!blob.size) {
+          setMicError('Səs yazısı boşdur. Mikrofonla danışıb yenidən cəhd edin.')
+          return
+        }
+
+        setTranscribing(true)
+        setMicError('')
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result)
+            reader.onerror = () => reject(new Error('AudioReadError'))
+            reader.readAsDataURL(blob)
+          })
+          const audioBase64 = String(dataUrl).split(',', 2)[1]
+          if (!audioBase64) throw new Error('EmptyAudioError')
+          const result = await transcribeAudio(audioBase64, blob.type || recorder.mimeType || 'audio/webm')
+          const transcript = (result.text || '').trim()
+          if (!transcript) throw new Error('EmptyTranscriptError')
+          setNote((current) => current.trim() ? `${current.trim()}\n${transcript}` : transcript)
+          setSource('speech')
+        } catch {
+          setMicError('Səs mətnə çevrilmədi. Bir az sonra yenidən cəhd edin.')
+        } finally {
+          setTranscribing(false)
+        }
+      }
+      startedAtRef.current = Date.now()
+      setRecordingSeconds(0)
+      recorder.start(250)
+      setRecording(true)
+    } catch (error) {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+      const denied = ['NotAllowedError', 'SecurityError'].includes(error?.name)
+      const unavailable = error?.name === 'NotFoundError'
+      setMicError(denied
+        ? 'Mikrofona icazə verilmədi. Brauzer icazələrindən mikrofonu aktiv edin.'
+        : unavailable ? 'Mikrofon tapılmadı. Mikrofonu qoşub yenidən cəhd edin.'
+          : 'Mikrofon açıla bilmədi. Yenidən cəhd edin.')
+    } finally {
+      setRequestingMic(false)
+    }
+  }
+
+  const timerLabel = `${String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:${String(recordingSeconds % 60).padStart(2, '0')}`
 
   const applyPreset = (p) => {
     setNote(p.raw_note); setOperator(p.operator_name); setShift(p.shift_name); setSource('preset')
@@ -90,11 +155,11 @@ export default function InputPanel({
 
       {/* Textarea fills remaining stage height */}
       <div className="relative min-h-0 flex-1">
-        <textarea value={note} onChange={(e) => { setNote(e.target.value); setSource('typed') }}
+        <textarea value={note} onChange={(e) => { setNote(e.target.value); setSource('typed'); setMicError('') }}
           placeholder="Növbə ərzində baş verənləri qeyd edin — nasazlıqlar, müvəqqəti düzəlişlər, gözləyən sifarişlər…"
           className="ctrl focus-ring h-full w-full resize-none pb-14 leading-relaxed" aria-label="Növbə təhvili qeydi" />
 
-        {listening && (
+        {recording && (
           <div className="pointer-events-none absolute bottom-4 left-4 flex items-end gap-[3px]" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => (
               <span key={i} className="w-[3px] origin-bottom rounded-full bg-critical animate-wave" style={{ height: 18, animationDelay: `${i * 90}ms` }} />
@@ -102,20 +167,24 @@ export default function InputPanel({
           </div>
         )}
 
-        <button onClick={toggle} disabled={!supported}
-          aria-label={listening ? 'Səs yazısını dayandır' : 'Səslə diktə et (az-AZ)'}
-          title={supported ? 'Səslə diktə (az-AZ)' : 'Bu brauzer səs tanımanı dəstəkləmir'}
+        <button onClick={toggleRecording} disabled={requestingMic || transcribing}
+          aria-label={recording ? 'Səs yazısını dayandır' : 'Mikrofonla səs yaz'}
+          title={recording ? 'Səs yazısını dayandır' : 'Mikrofonla səs yaz'}
           className={`focus-ring absolute bottom-3.5 right-3.5 inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
-            listening ? 'border-critical bg-critical/15 text-critical animate-pulse-critical'
+            recording ? 'border-critical bg-critical/15 text-critical animate-pulse-critical'
               : 'border-line bg-surface-3 text-muted hover:border-active/50 hover:text-active disabled:opacity-40'
           }`}>
-          {listening ? <Square size={16} fill="currentColor" /> : <Mic size={18} />}
+          {recording ? <Square size={16} fill="currentColor" />
+            : transcribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
         </button>
       </div>
 
+      {micError && <p role="alert" className="mt-1 shrink-0 text-xs text-critical">{micError}</p>}
       <div className="mt-2.5 flex min-h-[20px] shrink-0 items-center justify-between text-xs">
         <span className="flex items-center gap-1.5 text-muted">
-          {listening ? (<><AudioLines size={13} className="text-critical" /> <span className="text-critical">Dinlənilir — danışın</span></>)
+          {recording ? (<><AudioLines size={13} className="text-critical" /> <span className="text-critical">Səs yazılır {timerLabel}...</span></>)
+            : transcribing ? (<><Loader2 size={13} className="animate-spin text-active" /> <span className="text-active">Səs mətnə çevrilir...</span></>)
+            : requestingMic ? (<><Mic size={13} className="text-active" /> <span className="text-active">Mikrofon icazəsi gözlənilir...</span></>)
             : source === 'speech' ? (<><AudioLines size={13} className="text-active" /> Mənbə: səsli diktə</>)
             : source === 'preset' ? (<><Zap size={13} className="text-active" /> Mənbə: hazır ssenari</>)
             : source === 'typed' ? (<><Keyboard size={13} className="text-active" /> Mənbə: mətn daxiletmə</>)

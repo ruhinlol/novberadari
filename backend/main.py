@@ -1,18 +1,25 @@
 """NövbəRadarı — FastAPI app (CORS enabled, port 5050)."""
 from __future__ import annotations
 
+import base64
 from datetime import date
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from agents import run_pipeline
-from llm import mode_label
+from llm import GeminiNetworkError, GeminiRequestError, mode_label, transcribe_audio_gemini
 from memory import append_shift, load_memory, load_presets, reset_memory, summary_metrics
 from models import AnalyzeRequest, AnalyzeResponse, ConfirmRequest
 
 app = FastAPI(title="NövbəRadarı API", version="1.0.0")
+
+
+class TranscribeRequest(BaseModel):
+    audio_base64: str
+    mime_type: str
 
 app.add_middleware(
     CORSMiddleware,
@@ -26,6 +33,29 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"status": "ok", "mode": mode_label()}
+
+
+@app.post("/api/transcribe")
+def transcribe(req: TranscribeRequest) -> dict[str, str]:
+    try:
+        audio_bytes = base64.b64decode(req.audio_base64, validate=True)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Səs faylının kodlaşdırması yanlışdır.") from None
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Səs yazısı boşdur.")
+    if len(audio_bytes) > 14 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Səs yazısı çox böyükdür; daha qısa qeyd yazın.")
+    if not req.mime_type.lower().startswith("audio/"):
+        raise HTTPException(status_code=415, detail="Səs formatı dəstəklənmir.")
+    try:
+        text = transcribe_audio_gemini(req.audio_base64, req.mime_type)
+    except GeminiRequestError as exc:
+        code = 503 if "not configured" in str(exc) else 502
+        detail = "Gemini səs xidməti sazlanmayıb." if code == 503 else "Səs mətnə çevrilmədi. Yenidən cəhd edin."
+        raise HTTPException(status_code=code, detail=detail) from None
+    except GeminiNetworkError:
+        raise HTTPException(status_code=502, detail="Gemini səs xidmətinə qoşulmaq mümkün olmadı.") from None
+    return {"text": text, "mode": "Gemini STT"}
 
 
 @app.get("/api/presets")

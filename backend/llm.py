@@ -27,6 +27,8 @@ GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     f"{GEMINI_MODEL}:generateContent"
 )
+LOCAL_LLM_URL = os.getenv("LOCAL_LLM_URL", "").rstrip("/")
+LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "qwen2.5:7b")
 
 
 class GeminiNetworkError(RuntimeError):
@@ -136,6 +138,63 @@ def gemini_json(
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
         logger.error("Gemini returned invalid structured JSON (%s)", type(exc).__name__)
         raise GeminiRequestError(f"Invalid Gemini structured JSON: {type(exc).__name__}") from None
+
+
+def transcribe_audio_gemini(audio_base64: str, mime_type: str) -> str:
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        raise GeminiRequestError("GEMINI_API_KEY is not configured")
+    prompt = "Transcribe this Azerbaijani industrial shift handover audio verbatim in Azerbaijani. Keep machine names like Ekstruder-02, Kəsici Blok-01, Kompressor-03 and numbers/units accurate. Return ONLY the clean transcript text with no extra commentary."
+    body = {"contents": [{"parts": [{"inline_data": {"mime_type": mime_type.split(";", 1)[0].strip(), "data": audio_base64}}, {"text": prompt}]}]}
+    payload: dict[str, Any] | None = None
+    request_body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    for attempt in range(2):
+        request = urllib.request.Request(GEMINI_URL, data=request_body, headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                detail = json.loads(raw).get("error", {}).get("message", "")
+            except (ValueError, AttributeError):
+                detail = ""
+            detail = (detail or "Gemini returned an HTTP error").replace(key, "[REDACTED]")
+            logger.error("Gemini audio transcription failed (HTTP %s): %s", exc.code, detail)
+            if exc.code in (408, 429, 500, 502, 503, 504):
+                if attempt == 0:
+                    time.sleep(0.6)
+                    continue
+                raise GeminiNetworkError(f"HTTP {exc.code}: {detail}") from None
+            raise GeminiRequestError(f"HTTP {exc.code}: {detail}") from None
+        except (TimeoutError, OSError, urllib.error.URLError) as exc:
+            detail = str(getattr(exc, "reason", exc)).replace(key, "[REDACTED]")
+            logger.error("Gemini audio transcription unavailable: %s", detail)
+            if attempt == 0:
+                time.sleep(0.6)
+                continue
+            raise GeminiNetworkError(detail) from None
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+            logger.error("Gemini audio response was invalid (%s)", type(exc).__name__)
+            raise GeminiRequestError(f"Invalid Gemini audio response: {type(exc).__name__}") from None
+    assert payload is not None
+    try:
+        text = "".join(part.get("text", "") for part in payload["candidates"][0]["content"]["parts"]).strip()
+    except (KeyError, IndexError, TypeError) as exc:
+        raise GeminiRequestError(f"Invalid Gemini audio response: {type(exc).__name__}") from None
+    if not text:
+        raise GeminiRequestError("Gemini returned an empty transcript")
+    return text
+
+
+def local_llm_chat(prompt: str) -> Optional[str]:
+    if not LOCAL_LLM_URL:
+        return None
+    body = json.dumps({"model": LOCAL_LLM_MODEL, "messages": [{"role": "user", "content": prompt}]}).encode()
+    request = urllib.request.Request(f"{LOCAL_LLM_URL}/chat/completions", data=body, headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.loads(response.read().decode())["choices"][0]["message"]["content"]
 
 
 def polish_handover(draft_md: str, context: str) -> Optional[str]:
