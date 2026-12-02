@@ -11,6 +11,7 @@ import ClarificationGate from './components/ClarificationGate'
 import PriorityDashboard from './components/PriorityDashboard'
 import HandoverModal from './components/HandoverModal'
 import HistoryViewer from './components/HistoryViewer'
+import LandingPage from './components/LandingPage'
 
 const STEPS = [
   { n: 1, label: 'Daxiletmə', icon: PenLine },
@@ -39,6 +40,7 @@ export default function App() {
   const [step, setStep] = useState(1)
   const [actOpen, setActOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [showLanding, setShowLanding] = useState(true)
 
   const stamp = () => {
     const d = new Date()
@@ -123,27 +125,46 @@ export default function App() {
 
   const isLive = (systemMode || '').startsWith('Live')
 
+  const startMainDemo = () => {
+    const main = presets.find((preset) => preset.id === 'main_demo')
+    if (main) {
+      setNote(main.raw_note)
+      setOperator(main.operator_name)
+      setShift(main.shift_name)
+    }
+    setResult(null)
+    setConfirmed(null)
+    setError('')
+    setStep(1)
+    setShowLanding(false)
+  }
+
+  if (showLanding) {
+    return <LandingPage onEnter={() => setShowLanding(false)} onStartMain={startMainDemo} />
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       {/* ===== Command header (fixed) ===== */}
       <header className="app-header shrink-0 border-b border-line backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-6 py-3">
-          <div className="flex items-center gap-3">
+          <button type="button" onClick={() => setShowLanding(true)} aria-label="Ana s&#601;hif&#601;y&#601; qay&#305;t"
+            className="focus-ring flex items-center gap-3 rounded-xl text-left transition-opacity hover:opacity-80">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-active/30 bg-active/10 shadow-glow-active">
               <Radar size={21} className="text-active" aria-hidden="true" />
             </span>
-            <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-fg">
-                Növbə<span className="text-active">Radarı</span>
-              </h1>
-              <p className="flex items-center gap-1.5 text-[11px] text-muted">
+            <span>
+              <span className="block font-display text-lg font-bold tracking-tight text-fg">
+                N&#246;vb&#601;<span className="text-active">Radar&#305;</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted">
                 <Factory size={11} aria-hidden="true" />
-                <span className="mono">AzPolimer · Xətt №2</span>
-                <span className="text-faint">·</span>
-                <span className="mono rounded border border-line px-1.5 text-[10px] text-muted">Çağırış 01</span>
-              </p>
-            </div>
-          </div>
+                <span className="mono">AzPolimer &#183; X&#601;tt &#8470;2</span>
+                <span className="text-faint">&#183;</span>
+                <span className="mono rounded border border-line px-1.5 text-[10px] text-muted">&#199;a&#287;&#305;r&#305;&#351; 01</span>
+              </span>
+            </span>
+          </button>
 
           <div className="flex items-center gap-2.5 text-xs">
             {shift && (
